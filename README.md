@@ -18,6 +18,7 @@ Sample data only. No real money moves.
 |---|---|---|
 | `kalo` (rename with `--set-login`) | J. Kalo, Managing Director | Yes |
 | `dubois` | M. Dubois, Director | Yes |
+| `tari` | S. Tari, Finance Director | Yes |
 | `tom` | Tom N., Driver | No, can only request |
 
 Passwords are created on the server when setup runs. They are never stored in this repository.

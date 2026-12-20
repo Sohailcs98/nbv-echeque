@@ -17,6 +17,8 @@ if [ ! -f "$HOME/nbv-data/echeque.sqlite" ]; then
   echo ""
   echo "First time: creating the test database and logins..."
   php "$SITE/api/setup.php"
+else
+  php "$SITE/api/setup.php" --ensure-users
 fi
 
 echo ""

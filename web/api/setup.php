@@ -74,6 +74,31 @@ CREATE TABLE IF NOT EXISTS audit (
   action TEXT NOT NULL, detail TEXT, ip TEXT, created_at INTEGER NOT NULL);
 ");
 
+
+// The default test logins. Any that are missing are added (with a new password printed once).
+function default_users() {
+  return [
+    ['kalo',   'J. Kalo',   'director', 'Managing Director', '+678 ••• ••47'],
+    ['dubois', 'M. Dubois', 'director', 'Director',          '+678 ••• ••12'],
+    ['tari',   'S. Tari',   'director', 'Finance Director',  '+678 ••• ••63'],
+    ['tom',    'Tom N.',    'staff',    'Driver',            '+678 ••• ••88'],
+  ];
+}
+function add_missing_users(PDO $pdo) {
+  $added = 0;
+  $ins = $pdo->prepare('INSERT INTO users (company_id, username, name, role, title, phone_masked, pass_hash) VALUES (1,?,?,?,?,?,?)');
+  $chk = $pdo->prepare('SELECT COUNT(*) FROM users WHERE username = ? OR name = ?');
+  foreach (default_users() as $u) {
+    $chk->execute([$u[0], $u[1]]);
+    if ((int)$chk->fetchColumn() > 0) continue; // already there (maybe renamed with --set-login)
+    $pw = make_password();
+    $ins->execute([$u[0], $u[1], $u[2], $u[3], $u[4], password_hash($pw, PASSWORD_DEFAULT)]);
+    out(str_pad($u[0], 8) . '  password: ' . $pw . '   (' . $u[1] . ', ' . $u[3] . ($u[2] === 'director' ? ', can approve' : ', cannot approve') . ')');
+    $added++;
+  }
+  return $added;
+}
+
 function seed_money(PDO $pdo, $companyId) {
   $pdo->exec("DELETE FROM approvals; DELETE FROM otps; DELETE FROM challenges; DELETE FROM cheques; DELETE FROM audit;");
   $pdo->prepare('UPDATE companies SET available = 4820000, reserved = 1250000, pa_limit = 750000, pa_used = 165000 WHERE id = ?')
@@ -98,23 +123,19 @@ function seed_money(PDO $pdo, $companyId) {
 
 if ($fresh) {
   $pdo->exec("INSERT INTO companies (id, name, available, reserved, pa_limit, pa_used) VALUES (1, 'Tanna Agri Supplies Ltd', 4820000, 1250000, 750000, 165000)");
-  $users = [
-    ['kalo',   'J. Kalo',   'director', 'Managing Director', '+678 ••• ••47'],
-    ['dubois', 'M. Dubois', 'director', 'Director',          '+678 ••• ••12'],
-    ['tom',    'Tom N.',    'staff',    'Driver',            '+678 ••• ••88'],
-  ];
-  $ins = $pdo->prepare('INSERT INTO users (company_id, username, name, role, title, phone_masked, pass_hash) VALUES (1,?,?,?,?,?,?)');
   out('');
   out('Test database created. Write these logins down. They are shown ONLY now:');
   out('-----------------------------------------------------------------');
-  foreach ($users as $u) {
-    $pw = make_password();
-    $ins->execute([$u[0], $u[1], $u[2], $u[3], $u[4], password_hash($pw, PASSWORD_DEFAULT)]);
-    out(str_pad($u[0], 8) . '  password: ' . $pw . '   (' . $u[1] . ', ' . $u[3] . ($u[2] === 'director' ? ', can approve' : ', cannot approve') . ')');
-  }
+  add_missing_users($pdo);
   out('-----------------------------------------------------------------');
   seed_money($pdo, 1);
   out('Sample balances and cheques added. Open the website and log in.');
+  exit;
+}
+
+if ($cmd === '--ensure-users') {
+  $n = add_missing_users($pdo);
+  if ($n) out('Added ' . $n . ' new login(s) above. Write the password(s) down: they are shown only now.');
   exit;
 }
 
@@ -129,7 +150,7 @@ if ($cmd === '--password') {
   $st = $pdo->prepare('SELECT id, name FROM users WHERE username = ?');
   $st->execute([$username]);
   $u = $st->fetch(PDO::FETCH_ASSOC);
-  if (!$u) { out('No user called "' . $username . '". Users are: kalo, dubois, tom'); exit(1); }
+  if (!$u) { out('No user called "' . $username . '".'); exit(1); }
   $pw = make_password();
   $pdo->prepare('UPDATE users SET pass_hash = ?, failed_logins = 0, locked_until = 0 WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
   $pdo->prepare('DELETE FROM sessions WHERE user_id = ?')->execute([$u['id']]);

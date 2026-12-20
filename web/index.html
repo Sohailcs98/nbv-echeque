@@ -64,7 +64,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #2F7B
 
 <style>
 #app{position:absolute;inset:0;display:flex;flex-direction:column;color:#0B1530;font-size:15px}
-#toast{position:absolute;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:20;display:none;background:#0B1530;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}
+#toast{pointer-events:none;position:absolute;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:20;display:none;background:#0B1530;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}
 #toast.err{background:#B91C1C}
 .scroll-y{flex:1;overflow-y:auto;overscroll-behavior:contain}
 .top{display:flex;align-items:center;padding:var(--top) 16px 10px;gap:8px}
@@ -137,6 +137,22 @@ const statusPill = c => {
   const extra = c.status === 'awaiting' ? ` ${c.approvals.length}/${c.needed}` : '';
   return `<span class="pill ${k}">${l}${extra}</span>`;
 };
+
+const initials = n => String(n || '').replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+const DCOL = ['#2DD4BF', '#F59E0B', '#8B5CF6', '#3B82F6', '#EC4899'];
+function directorsCard(c) {
+  const ds = c.directors || []; if (!ds.length) return '';
+  const L = { approved: ['✓ Approved', 'green'], waiting: ['Waiting', 'amber'], not_needed: ['Not needed', 'grey'] };
+  const left = Math.max(0, c.needed - c.approvals.length);
+  return `<div class="card" style="margin-top:12px;padding:6px 16px">
+    <div class="row" style="justify-content:space-between;padding:10px 0 4px"><b style="font-size:15px">Directors</b><span class="muted">Any ${c.needed} of ${ds.length} must approve</span></div>
+    ${ds.map((d, i) => `<div class="row" style="padding:10px 0;border-top:1px solid #EEF2F8">
+      ${av(initials(d.name), DCOL[i % DCOL.length], 36)}
+      <div style="flex:1"><b style="font-size:14.5px">${esc(d.name)}${d.me ? ' (you)' : ''}</b><div class="muted">${esc(d.title)}${d.at ? ' · signed ' + ftime(d.at) : d.status === 'waiting' ? ' · not signed yet' : ''}</div></div>
+      <span class="pill ${L[d.status][1]}">${L[d.status][0]}</span></div>`).join('')}
+    ${c.status === 'awaiting' ? `<div class="row" style="gap:8px;padding:10px 0;border-top:1px solid #EEF2F8;font-size:13px;color:#B45309;font-weight:600">${ic('clock', 16)}${left} more approval${left === 1 ? '' : 's'} needed</div>` : ''}
+  </div>`;
+}
 
 // ================== state ==================
 let S = {
@@ -223,7 +239,7 @@ function home() {
     <div class="row" style="justify-content:space-between;margin:20px 0 10px"><b style="font-size:16px">E-Cheques &amp; payments</b><span class="muted">Updates live</span></div>
     <div class="card" style="padding:4px 0">
       ${d.cheques.length ? d.cheques.map((c, k) => `<button data-a="open" data-v="${c.id}" class="row" style="width:100%;border:0;background:${c.canApprove ? '#FFFBF2' : 'none'};text-align:left;padding:11px 14px;${k < d.cheques.length - 1 ? 'border-bottom:1px solid #EEF2F8' : ''}">
-        ${av(c.ini, c.color)}<div style="flex:1"><b style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.payee)}</b><span class="muted">${c.kind === 'qr' ? 'Shop payment' : esc(c.ref.slice(-6))} · ${c.kind === 'qr' ? ftime(c.createdAt) : esc(fdate(c.payDate))}</span></div>
+        ${av(c.ini, c.color)}<div style="flex:1"><b style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.payee)}</b><span class="muted">${c.status === 'awaiting' && c.approvals.length ? 'Approved by ' + esc(c.approvals.map(a => a.name).join(', ')) : (c.kind === 'qr' ? 'Shop payment' : esc(c.ref.slice(-6))) + ' · ' + (c.kind === 'qr' ? ftime(c.createdAt) : esc(fdate(c.payDate)))}</span></div>
         <div style="text-align:right"><b style="font-size:13.5px">${vuv(c.amount)}</b><div style="margin-top:4px">${statusPill(c)}</div></div></button>`).join('') : '<p class="muted" style="padding:16px;text-align:center">No E-Cheques yet</p>'}
     </div>
     <p class="muted" style="text-align:center;margin-top:16px">Test version · sample money only</p>
@@ -284,8 +300,9 @@ function approve() {
     <div class="card"><div class="muted" style="font-size:13px">${isQr ? 'Pay shop' : 'E-Cheque to'} ${esc(c.payee)}</div>
       <div style="font-size:28px;font-weight:800;letter-spacing:-.02em">${vuv(c.amount)}</div>
       <div class="muted">${isQr ? esc(c.purpose || '') : `Pays on ${esc(fdate(c.payDate))} · ${esc(c.purpose || '')}`}${c.source === 'payafter' ? ' · PayAfter' : ''}</div>
-      <div class="muted" style="margin-top:6px">Requested by ${esc(c.createdBy)} · approvals ${c.approvals.length}/${c.needed}${c.approvals.length ? ' (' + c.approvals.map(a => esc(a.name)).join(', ') + ')' : ''}</div>
+      <div class="muted" style="margin-top:6px">Requested by ${esc(c.createdBy)}</div>
       <div style="font-size:12.5px;color:#1E4FD8;font-weight:600;margin-top:8px">Approving as ${esc(u.name)}, ${esc(u.title)}</div></div>
+    ${directorsCard(c)}
 
     <div class="card" style="margin-top:12px">${step(1, 'Face scan', 'Your phone\u2019s Face ID or fingerprint', k.face)}${faceStepBody()}</div>
 
@@ -322,13 +339,12 @@ function resultScr() {
   if (kind === 'sent' || kind === 'partial') { if (['paid', 'reserved'].includes(c.status)) kind = 'done'; else if (c.status === 'failed') kind = 'failed'; else if (c.status === 'cancelled') kind = 'cancelled'; }
   const look = {
     done: ['check', '#10B981', isQr ? 'Payment complete' : 'E-Cheque issued', isQr ? 'The shop can hand over the goods now' : 'Money set aside. It cannot bounce.'],
-    partial: ['clock', '#F59E0B', 'Your approval is saved', `Waiting for ${c.needed - c.approvals.length} more director. They see it on their phone now.`],
+    partial: ['clock', '#F59E0B', 'Your approval is saved', `Waiting for ${c.needed - c.approvals.length} more director: ${(c.directors || []).filter(d => d.status === 'waiting').map(d => d.name).join(' or ')}. They see it on their phone now.`],
     sent: ['send', '#1E4FD8', 'Sent for approval', 'A director gets the request on their phone. This screen updates by itself.'],
     failed: ['x', '#DC2626', 'Not sent', c.note || 'Not enough money. No funds, no send.'],
     cancelled: ['x', '#6B7790', 'Cancelled', 'This request was cancelled.']
   }[kind];
-  const rows = [['Reference', c.ref], [isQr ? 'Shop' : 'Payee', c.payee], [isQr ? 'Details' : 'For', c.purpose || '—'], [isQr ? 'Date' : 'Payment date', isQr ? ftime(c.createdAt) : fdate(c.payDate)],
-    ['Approvals', `${c.approvals.length} of ${c.needed}${c.approvals.length ? ' · ' + c.approvals.map(a => a.name).join(', ') : ''}`]];
+  const rows = [['Reference', c.ref], [isQr ? 'Shop' : 'Payee', c.payee], [isQr ? 'Details' : 'For', c.purpose || '—'], [isQr ? 'Date' : 'Payment date', isQr ? ftime(c.createdAt) : fdate(c.payDate)]];
   return `<div class="scroll-y"><div class="pad" style="padding-top:calc(var(--top) + 18px)">
     <div style="display:grid;place-items:center;text-align:center">
       <div style="width:124px;height:124px;border-radius:50%;background:${look[1]}1F;display:grid;place-items:center"><div style="width:94px;height:94px;border-radius:50%;background:${look[1]};display:grid;place-items:center;color:#fff">${ic(look[0], 46, 'stroke-width:2.6')}</div></div>
@@ -336,6 +352,7 @@ function resultScr() {
       <div class="muted" style="font-size:14px;max-width:300px">${esc(look[3])}</div>
       <div style="font-size:34px;font-weight:800;letter-spacing:-.02em;margin-top:12px">${vuv(c.amount)}</div></div>
     <div class="card" style="margin-top:16px;padding:4px 16px">${rows.map(([a, b], k) => `<div class="row" style="justify-content:space-between;padding:11px 0;${k < rows.length - 1 ? 'border-bottom:1px solid #EAEFF6' : ''}"><span class="muted" style="font-size:14px">${a}</span><b style="font-size:14px;text-align:right">${esc(b)}</b></div>`).join('')}</div>
+    ${directorsCard(c)}
     <button class="btn" data-a="open" data-v="${c.id}" style="margin-top:16px;background:#E7EEFF;color:#1E4FD8">See full history</button>
     <button class="btn" data-a="home" style="margin-top:10px">${ic('home', 20)} Back to home</button>
   </div></div>`;
@@ -353,6 +370,7 @@ function detailScr() {
       ${c.purpose ? `<div class="muted" style="margin-top:8px;font-size:13.5px">${esc(c.purpose)}</div>` : ''}
       ${c.source === 'payafter' ? '<div style="margin-top:8px"><span class="pill turq">PayAfter (proposed)</span></div>' : ''}
       ${c.note ? `<div class="notice a" style="margin-top:10px">${esc(c.note)}</div>` : ''}</div>
+    ${directorsCard(c)}
     ${c.canApprove ? `<button class="btn" data-a="approveThis" style="margin-top:12px">${ic('shield', 20)} Approve this payment</button>` : ''}
     <div class="lbl">Signatures (${sg.length} of ${c.needed})</div>
     ${sg.length ? sg.map(s => `<div class="card" style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><div><b style="font-size:14.5px">${esc(s.name)}</b><div class="muted">${esc(s.title)} · ${ftime(s.created_at)}</div></div><span class="pill green">Approved</span></div>

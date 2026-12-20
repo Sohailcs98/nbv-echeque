@@ -17,6 +17,20 @@ function cheque_out($c, $me) {
   $mine = false;
   foreach ($apps as $x) if ((int)$x['user_id'] === (int)$me['id']) $mine = true;
   $creator = one('SELECT name FROM users WHERE id = ?', [$c['created_by']]);
+  // Every director of the company, with their status for this cheque
+  static $dirCache = [];
+  if (!isset($dirCache[$c['company_id']])) {
+    $dirCache[$c['company_id']] = all("SELECT id, name, title FROM users WHERE company_id = ? AND role = 'director' ORDER BY id", [$c['company_id']]);
+  }
+  $byUser = [];
+  foreach ($apps as $x) $byUser[(int)$x['user_id']] = $x;
+  $directors = [];
+  foreach ($dirCache[$c['company_id']] as $d) {
+    $ap = $byUser[(int)$d['id']] ?? null;
+    $directors[] = ['name' => $d['name'], 'title' => $d['title'], 'me' => (int)$d['id'] === (int)$me['id'],
+      'status' => $ap ? 'approved' : ($c['status'] === 'awaiting' ? 'waiting' : 'not_needed'),
+      'at' => $ap ? (int)$ap['created_at'] : null, 'face' => $ap ? $ap['face_method'] : null];
+  }
   return [
     'id' => (int)$c['id'], 'ref' => $c['ref'], 'kind' => $c['kind'], 'payee' => $c['payee'], 'account' => $c['payee_account'],
     'ini' => $c['ini'], 'color' => $c['color'], 'amount' => (int)$c['amount'], 'purpose' => $c['purpose'],
@@ -24,6 +38,7 @@ function cheque_out($c, $me) {
     'createdBy' => $creator ? $creator['name'] : '', 'createdAt' => (int)$c['created_at'], 'doneAt' => $c['done_at'] ? (int)$c['done_at'] : null,
     'note' => $c['note'],
     'approvals' => array_map(function ($x) { return ['name' => $x['name'], 'face' => $x['face_method'], 'at' => (int)$x['created_at']]; }, $apps),
+    'directors' => $directors,
     'canApprove' => $c['status'] === 'awaiting' && $me['role'] === 'director' && !$mine,
     'canCancel' => $c['status'] === 'awaiting' && ((int)$c['created_by'] === (int)$me['id'] || $me['role'] === 'director'),
   ];
