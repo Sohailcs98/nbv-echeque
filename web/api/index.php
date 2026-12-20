@@ -10,6 +10,7 @@ if (!in_array('drawer_sig', $cols, true)) {
   db()->exec('ALTER TABLE cheques ADD COLUMN drawer_sig TEXT');
   db()->exec('ALTER TABLE cheques ADD COLUMN drawer_at INTEGER');
 }
+if (!in_array('drawer_face', $cols, true)) db()->exec('ALTER TABLE cheques ADD COLUMN drawer_face TEXT');
 function is_director($u) { return $u['role'] === 'director'; }
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method !== 'GET' && $method !== 'POST') fail('Method not allowed', 405);
@@ -65,6 +66,28 @@ function signature_arg() {
   $png = base64_decode(substr($sig, 22), true);
   if ($png === false || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") fail('Please sign again');
   return $sig;
+}
+
+// Face scan + SMS code check, used by directors (approve) and customers (new E-Cheque, cheque id 0)
+function check_face_and_sms($me, $chequeId) {
+  $face = arg('face', []);
+  $faceType = is_array($face) ? ($face['method'] ?? '') : '';
+  if ($faceType === 'webauthn') {
+    verify_assertion($me, $chequeId, $face['assertion'] ?? []);
+    $faceMethod = 'Face ID / fingerprint';
+  } elseif ($faceType === 'simulated' && ALLOW_SIMULATED_FACE) {
+    $faceMethod = 'simulated (test)';
+  } else {
+    fail('Face scan is missing');
+  }
+  $otp = one('SELECT * FROM otps WHERE user_id = ? AND cheque_id = ?', [$me['id'], $chequeId]);
+  if (!$otp || $otp['expires_at'] < now()) fail('The SMS code has expired. Please send a new one.');
+  if ($otp['attempts'] >= 5) fail('Too many wrong codes. Please send a new one.');
+  if (!hash_equals($otp['code_hash'], hash('sha256', preg_replace('/\D/', '', (string)arg('otp', '')) . $me['id'] . $chequeId))) {
+    q('UPDATE otps SET attempts = attempts + 1 WHERE id = ?', [$otp['id']]);
+    fail('That SMS code is not right');
+  }
+  return [$faceMethod, (int)$otp['id']];
 }
 
 function clean_text($s, $max) {
@@ -128,14 +151,14 @@ if ($a === 'detail') {
   $sigs = all('SELECT u.name, u.title, a.face_method, a.sms_ok, a.signature_png, a.created_at FROM approvals a JOIN users u ON u.id = a.user_id WHERE a.cheque_id = ? ORDER BY a.created_at', [$c['id']]);
   $log = all('SELECT au.action, au.detail, au.created_at, u.name FROM audit au LEFT JOIN users u ON u.id = au.user_id WHERE au.cheque_id = ? ORDER BY au.id', [$c['id']]);
   $cr = one('SELECT name, title FROM users WHERE id = ?', [$c['created_by']]);
-  $drawer = $c['drawer_sig'] ? ['name' => $cr ? $cr['name'] : '', 'title' => $cr ? $cr['title'] : '', 'sig' => $c['drawer_sig'], 'at' => (int)$c['drawer_at']] : null;
+  $drawer = $c['drawer_sig'] ? ['name' => $cr ? $cr['name'] : '', 'title' => $cr ? $cr['title'] : '', 'sig' => $c['drawer_sig'], 'at' => (int)$c['drawer_at'], 'face' => $c['drawer_face'] ?? null] : null;
   respond(['cheque' => cheque_out($c, $me), 'signatures' => $sigs, 'log' => $log, 'customer' => $drawer]);
 }
 
 if ($a === 'create' && $method === 'POST') {
   if (is_director($me)) fail('Directors approve payments. Please log in as a customer to write an E-Cheque.', 403);
   $kind = arg('kind') === 'qr' ? 'qr' : 'cheque';
-  $drawerSig = $kind === 'cheque' ? signature_arg() : null;
+  $drawerSig = signature_arg();
   $amount = (int)arg('amount', 0);
   if ($amount < 1 || $amount > 9999999999) fail('Please enter an amount');
   $co = one('SELECT * FROM companies WHERE id = ?', [$me['company_id']]);
@@ -169,14 +192,18 @@ if ($a === 'create' && $method === 'POST') {
     fail('Not enough money. No funds, no send.');
   }
 
+  // Customer's own checks: face scan + SMS code (signature checked above)
+  list($drawerFace, $otpId) = check_face_and_sms($me, 0);
+  q('DELETE FROM otps WHERE id = ?', [$otpId]);
+
   $needed = $amount >= TWO_DIRECTOR_LIMIT ? 2 : 1;
   q('INSERT INTO cheques (company_id, ref, kind, payee, payee_account, ini, color, amount, purpose, pay_date, source, status, needed, created_by, created_at)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     [$me['company_id'], 'TMP-' . b64u_enc(random_bytes(6)), $kind, $payee, $account, $ini, $color, $amount, $purpose, $payDate, $source, 'awaiting', $needed, $me['id'], now()]);
   $id = (int)db()->lastInsertId();
   $ref = sprintf('%s-%s-%06d', $kind === 'qr' ? 'PAY' : 'ECQ', date('Y'), 415 + $id);
-  q('UPDATE cheques SET ref = ?, drawer_sig = ?, drawer_at = ? WHERE id = ?', [$ref, $drawerSig, $drawerSig ? now() : null, $id]);
-  audit($me['company_id'], $me['id'], $id, 'created', ($kind === 'qr' ? 'Shop payment ' : 'E-Cheque ') . 'VUV ' . number_format($amount) . ' to ' . $payee . ($source === 'payafter' ? ' (PayAfter)' : '') . ($drawerSig ? ' · signed by customer' : ''));
+  q('UPDATE cheques SET ref = ?, drawer_sig = ?, drawer_at = ?, drawer_face = ? WHERE id = ?', [$ref, $drawerSig, now(), $drawerFace, $id]);
+  audit($me['company_id'], $me['id'], $id, 'created', ($kind === 'qr' ? 'Shop payment ' : 'E-Cheque ') . 'VUV ' . number_format($amount) . ' to ' . $payee . ($source === 'payafter' ? ' (PayAfter)' : '') . ' · customer checks: ' . $drawerFace . ' · SMS code ✓ · signature ✓');
   respond(['cheque' => cheque_out(load_cheque($me, $id), $me)]);
 }
 
@@ -191,13 +218,19 @@ if ($a === 'cancel' && $method === 'POST') {
 
 // ----- SMS code (test mode shows it on screen) -----
 if ($a === 'otp' && $method === 'POST') {
-  if ($me['role'] !== 'director') fail('Only directors can approve', 403);
-  $c = load_cheque($me, arg('id'));
-  if ($c['status'] !== 'awaiting') fail('This E-Cheque is no longer waiting for approval');
+  if ((int)arg('id', 0) === 0) {
+    // Customer: code for a new E-Cheque they are about to send
+    if (is_director($me)) fail('Please open the E-Cheque you want to approve', 400);
+    $c = ['id' => 0];
+  } else {
+    if ($me['role'] !== 'director') fail('Only directors can approve', 403);
+    $c = load_cheque($me, arg('id'));
+    if ($c['status'] !== 'awaiting') fail('This E-Cheque is no longer waiting for approval');
+  }
   $code = (string)random_int(100000, 999999);
   q('DELETE FROM otps WHERE user_id = ? AND cheque_id = ?', [$me['id'], $c['id']]);
   q('INSERT INTO otps (user_id, cheque_id, code_hash, expires_at) VALUES (?,?,?,?)', [$me['id'], $c['id'], hash('sha256', $code . $me['id'] . $c['id']), now() + 300]);
-  audit($me['company_id'], $me['id'], $c['id'], 'sms_code_sent', 'to ' . $me['phone_masked'] . (TEST_MODE ? ' (test mode: shown on screen)' : ''));
+  audit($me['company_id'], $me['id'], $c['id'] ?: null, 'sms_code_sent', 'to ' . $me['phone_masked'] . (TEST_MODE ? ' (test mode: shown on screen)' : ''));
   // TODO for the live system: send $code by SMS through the SMS provider instead of returning it.
   respond(['sent' => true, 'to' => $me['phone_masked'], 'testCode' => TEST_MODE ? $code : null]);
 }
@@ -235,7 +268,7 @@ if ($a === 'reg_finish' && $method === 'POST') {
 
 // ----- Approve -----
 if ($a === 'approve_options' && $method === 'POST') {
-  $c = load_cheque($me, arg('id'));
+  $c = (int)arg('id', 0) === 0 && !is_director($me) ? ['id' => 0] : load_cheque($me, arg('id'));
   $creds = all('SELECT cred_id FROM credentials WHERE user_id = ?', [$me['id']]);
   respond(['publicKey' => [
     'challenge' => new_challenge($me['id'], 'approve', $c['id']),
@@ -252,26 +285,8 @@ if ($a === 'approve' && $method === 'POST') {
   if ($c['status'] !== 'awaiting') fail('This E-Cheque is no longer waiting for approval');
   if (one('SELECT id FROM approvals WHERE cheque_id = ? AND user_id = ?', [$c['id'], $me['id']])) fail('You have already approved this one');
 
-  // 1. Face scan
-  $face = arg('face', []);
-  $faceType = is_array($face) ? ($face['method'] ?? '') : '';
-  if ($faceType === 'webauthn') {
-    verify_assertion($me, $c['id'], $face['assertion'] ?? []);
-    $faceMethod = 'Face ID / fingerprint';
-  } elseif ($faceType === 'simulated' && ALLOW_SIMULATED_FACE) {
-    $faceMethod = 'simulated (test)';
-  } else {
-    fail('Face scan is missing');
-  }
-
-  // 2. SMS code
-  $otp = one('SELECT * FROM otps WHERE user_id = ? AND cheque_id = ?', [$me['id'], $c['id']]);
-  if (!$otp || $otp['expires_at'] < now()) fail('The SMS code has expired. Please send a new one.');
-  if ($otp['attempts'] >= 5) fail('Too many wrong codes. Please send a new one.');
-  if (!hash_equals($otp['code_hash'], hash('sha256', preg_replace('/\D/', '', (string)arg('otp', '')) . $me['id'] . $c['id']))) {
-    q('UPDATE otps SET attempts = attempts + 1 WHERE id = ?', [$otp['id']]);
-    fail('That SMS code is not right');
-  }
+  // 1. Face scan + 2. SMS code
+  list($faceMethod, $otpId) = check_face_and_sms($me, (int)$c['id']);
 
   // 3. Signature (PNG image)
   $sig = signature_arg();
@@ -280,7 +295,7 @@ if ($a === 'approve' && $method === 'POST') {
   try {
     q('INSERT INTO approvals (cheque_id, user_id, face_method, sms_ok, signature_png, created_at) VALUES (?,?,?,?,?,?)',
       [$c['id'], $me['id'], $faceMethod, 1, $sig, now()]);
-    q('DELETE FROM otps WHERE id = ?', [$otp['id']]);
+    q('DELETE FROM otps WHERE id = ?', [$otpId]);
     audit($me['company_id'], $me['id'], $c['id'], 'approved', 'Face: ' . $faceMethod . ' · SMS code ✓ · signature ✓');
 
     $count = (int)one('SELECT COUNT(*) AS n FROM approvals WHERE cheque_id = ?', [$c['id']])['n'];

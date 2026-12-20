@@ -51,7 +51,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #2F7B
     <h1>Client testing</h1>
     <p>There are two kinds of login. A <b>customer</b> writes and signs an E-Cheque. The <b>directors</b> log in on their own phones and approve it. Everything is shared live between testers.</p>
     <ol class="steps">
-      <li><span class="n">1</span><span><b>Customer:</b> write an E-Cheque and <b>sign it</b> with your finger, or scan a shop QR code.</span></li>
+      <li><span class="n">1</span><span><b>Customer:</b> write an E-Cheque or scan a shop QR code, then confirm with <b>Face ID, SMS code and your signature</b>.</span></li>
       <li><span class="n">2</span><span><b>Directors:</b> approve with your phone's Face ID or fingerprint, the SMS code and your signature.</span></li>
       <li><span class="n">3</span><span>Payments of VUV 500,000 or more need <b>two directors</b>.</span></li>
       <li><span class="n">4</span><span>Tap any E-Cheque to see <b>who approved it</b>, their signatures and the full history.</span></li>
@@ -312,7 +312,7 @@ function directorHome() {
     ${todo.length ? todo.map(c => `<div class="card" style="margin-bottom:12px;border:1.5px solid #EDE6FF">
       <div class="row">${av(c.ini, c.color, 44)}<div style="flex:1;min-width:0"><b style="font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.payee)}</b><div class="muted">${esc(c.purpose || '')}</div></div></div>
       <div style="font-size:26px;font-weight:800;letter-spacing:-.02em;margin:10px 0 2px">${vuv(c.amount)}</div>
-      <div class="muted">${c.kind === 'qr' ? 'Shop payment' : 'Pays ' + esc(fdate(c.payDate))} · from ${esc(c.createdBy)}${c.customerSigned ? ' <span class="pill green" style="margin-left:4px">✓ Customer signed</span>' : ''}</div>
+      <div class="muted">${c.kind === 'qr' ? 'Shop payment' : 'Pays ' + esc(fdate(c.payDate))} · from ${esc(c.createdBy)}${c.customerSigned ? ' <span class="pill green" style="margin-left:4px">✓ Customer verified</span>' : ''}</div>
       <div class="row" style="justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid #EEF2F8">
         <div class="row" style="gap:8px"><span style="display:flex;padding-left:6px">${dirDots(c)}</span><span class="muted">${c.approvals.length} of ${c.needed} approved</span></div>
         <button class="link" data-a="open" data-v="${c.id}">Details</button></div>
@@ -328,7 +328,7 @@ function directorHome() {
 function create() {
   const f = S.form, amt = parseInt(f.amount || '0', 10), co = S.data.company, enough = amt > 0 && amt <= co.available;
   const p = S.data.payees.find(x => x.id === f.payee), dOpt = [['Today', 0], ['In 7 days', 7], ['In 30 days', 30]];
-  const ready = p && enough && f.purpose.trim() && f.signed;
+  const ready = p && enough && f.purpose.trim();
   const twoNeeded = amt >= S.data.settings.twoDirectorLimit;
   const payOn = new Date(); payOn.setDate(payOn.getDate() + dOpt[f.d][1]);
   return `<div class="top"><button class="ib" data-a="home" aria-label="Back">${ic('back', 24)}</button><h2>Write E-Cheque</h2><span class="tag">1 / 2</span></div>
@@ -346,15 +346,8 @@ function create() {
     <div class="lbl">Payment date</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${dOpt.map(([t], k) => `<button data-a="date" data-v="${k}" style="padding:11px 4px;border-radius:13px;font-weight:700;font-size:13.5px;border:1.5px solid ${f.d === k ? '#1E4FD8' : '#E3E9F2'};background:${f.d === k ? '#F3F7FF' : '#fff'};color:${f.d === k ? '#1E4FD8' : '#5B6880'}">${t}</button>`).join('')}</div>
     <div class="row muted" style="gap:6px;margin-top:8px;font-size:13px">${ic('cal', 16)} Pays out on ${payOn.getDate()} ${MON[payOn.getMonth()]} ${payOn.getFullYear()}${f.d ? ' (post-dated)' : ''}</div>
-    <div class="lbl">Your signature</div>
-    <div class="card" style="padding:12px">
-      <div style="position:relative;height:140px;border-radius:14px;border:1.5px dashed #BFD0EE;background:#F7F9FE;overflow:hidden">
-        <div style="position:absolute;left:20px;right:20px;bottom:30px;height:1px;background:#C9D6F0"></div>
-        <div id="sigHint" style="position:absolute;inset:0;display:${strokes.length ? 'none' : 'grid'};place-items:center;color:#8A96AD;font-weight:600;font-size:14px;pointer-events:none">Sign here with your finger</div>
-        <canvas id="sig" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none"></canvas></div>
-      <div class="row" style="justify-content:space-between;margin-top:8px"><span class="muted">Signed by ${esc(S.data.user.name)}</span><button class="ghost" data-a="clear" id="sigClear" ${strokes.length ? '' : 'disabled'}>Clear</button></div></div>
-    <div class="notice b" style="margin-top:16px">${ic('lock', 18)}<span>Next, the directors approve it. When approved, the money is set aside straight away, so the E-Cheque cannot bounce.</span></div>
-    <button class="btn" data-a="submitCheque" style="margin-top:16px" ${ready && !S.busy ? '' : 'disabled'}>${S.busy ? '<span class="spin"></span>' : `${ic('sign', 20)} Sign &amp; send to directors`}</button>
+    <div class="notice b" style="margin-top:16px">${ic('lock', 18)}<span>Next: scan your face, enter the SMS code and sign. Then the directors approve it. When approved, the money is set aside straight away, so the E-Cheque cannot bounce.</span></div>
+    <button class="btn" data-a="submitCheque" style="margin-top:16px" ${ready && !S.busy ? '' : 'disabled'}>${S.busy ? '<span class="spin"></span>' : `Continue ${ic('arrow', 20)}`}</button>
   </div></div>`;
 }
 
@@ -380,14 +373,16 @@ function faceStepBody() {
 }
 
 function approve() {
-  const c = S.cheque, k = S.chk, all = k.face && k.sms && k.signed, isQr = c.kind === 'qr', u = S.data.user;
-  return `<div class="top"><button class="ib" data-a="back" aria-label="Back">${ic('back', 24)}</button><h2>3-Step Check</h2><span class="tag">Director</span></div>
+  const c = S.cheque, k = S.chk, all = k.face && k.sms && k.signed, isQr = c.kind === 'qr', u = S.data.user, mk = k.mode === 'create';
+  return `<div class="top"><button class="ib" data-a="back" aria-label="Back">${ic('back', 24)}</button><h2>${mk ? 'Verify &amp; sign' : '3-Step Check'}</h2><span class="tag">${mk ? '2 / 2' : 'Director'}</span></div>
   <div class="scroll-y" id="apScroll"><div class="pad">
     <div class="card"><div class="muted" style="font-size:13px">${isQr ? 'Pay shop' : 'E-Cheque to'} ${esc(c.payee)}</div>
       <div style="font-size:28px;font-weight:800;letter-spacing:-.02em">${vuv(c.amount)}</div>
       <div class="muted">${isQr ? esc(c.purpose || '') : `Pays on ${esc(fdate(c.payDate))} · ${esc(c.purpose || '')}`}${c.source === 'payafter' ? ' · PayAfter' : ''}</div>
-      <div class="muted" style="margin-top:6px">Written by ${esc(c.createdBy)}${c.customerSigned ? ' · <b style="color:#047857">✓ signed by customer</b>' : ''}</div>
-      <div style="font-size:12.5px;color:#1E4FD8;font-weight:600;margin-top:8px">Approving as director ${esc(u.name)}, ${esc(u.title)}</div></div>
+      ${mk ? `<div style="font-size:12.5px;color:#0E9F8E;font-weight:600;margin-top:8px">Sending as customer ${esc(u.name)}, ${esc(u.title)}</div></div>
+    <div class="notice b" style="margin-top:12px">${ic('shield', 18)}<span>These 3 checks prove it is really you. After this, ${c.amount >= S.data.settings.twoDirectorLimit ? 'two directors' : 'one director'} must approve.</span></div>` :
+      `<div class="muted" style="margin-top:6px">Written by ${esc(c.createdBy)}${c.customerSigned ? ' · <b style="color:#047857">✓ signed by customer</b>' : ''}</div>
+      <div style="font-size:12.5px;color:#1E4FD8;font-weight:600;margin-top:8px">Approving as director ${esc(u.name)}, ${esc(u.title)}</div></div>`}
     ${directorsCard(c)}
 
     <div class="card" style="margin-top:12px">${step(1, 'Face scan', 'Your phone\u2019s Face ID or fingerprint', k.face)}${faceStepBody()}</div>
@@ -407,7 +402,7 @@ function approve() {
         <canvas id="sig" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;${k.sms ? '' : 'pointer-events:none'}"></canvas></div>
       <div style="text-align:right;margin-top:8px"><button class="ghost" data-a="clear" ${strokes.length ? '' : 'disabled'}>Clear</button></div></div>
 
-    <button class="btn" data-a="approve" style="margin-top:16px" ${all && !S.busy ? '' : 'disabled'}>${S.busy ? '<span class="spin"></span>' : `${ic(all ? 'shield' : 'lock', 20)} ${all ? 'Approve' : 'Complete all 3 steps'}`}</button>
+    <button class="btn" data-a="approve" style="margin-top:16px" ${all && !S.busy ? '' : 'disabled'}>${S.busy ? '<span class="spin"></span>' : `${ic(all ? (mk ? 'send' : 'shield') : 'lock', 20)} ${all ? (mk ? 'Send to directors' : 'Approve') : 'Complete all 3 steps'}`}</button>
   </div></div>`;
 }
 
@@ -458,8 +453,9 @@ function detailScr() {
       ${c.note ? `<div class="notice a" style="margin-top:10px">${esc(c.note)}</div>` : ''}</div>
     ${directorsCard(c)}
     ${c.canApprove ? `<button class="btn" data-a="approveThis" style="margin-top:12px">${ic('shield', 20)} Approve this payment</button>` : ''}
-    ${S.detail.customer ? `<div class="lbl">Customer signature</div><div class="card" style="margin-bottom:4px"><div class="row" style="justify-content:space-between"><div><b style="font-size:14.5px">${esc(S.detail.customer.name)}</b><div class="muted">${esc(S.detail.customer.title)} · ${ftime(S.detail.customer.at)}</div></div><span class="pill blue">Signed</span></div>
-      <img src="${esc(S.detail.customer.sig)}" alt="Signature of ${esc(S.detail.customer.name)}" style="display:block;width:100%;height:96px;object-fit:contain;margin-top:10px;background:#F7F9FE;border-radius:12px"></div>` : ''}
+    ${S.detail.customer ? `<div class="lbl">Customer signature</div><div class="card" style="margin-bottom:4px"><div class="row" style="justify-content:space-between"><div><b style="font-size:14.5px">${esc(S.detail.customer.name)}</b><div class="muted">${esc(S.detail.customer.title)} · ${ftime(S.detail.customer.at)}</div></div><span class="pill blue">Verified</span></div>
+      <img src="${esc(S.detail.customer.sig)}" alt="Signature of ${esc(S.detail.customer.name)}" style="display:block;width:100%;height:96px;object-fit:contain;margin-top:10px;background:#F7F9FE;border-radius:12px">
+      ${S.detail.customer.face ? `<div class="muted" style="margin-top:8px">Face: ${esc(S.detail.customer.face)} · SMS code ✓ · Signature ✓</div>` : ''}</div>` : ''}
     <div class="lbl">Director signatures (${sg.length} of ${c.needed})</div>
     ${sg.length ? sg.map(s => `<div class="card" style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><div><b style="font-size:14.5px">${esc(s.name)}</b><div class="muted">${esc(s.title)} · ${ftime(s.created_at)}</div></div><span class="pill green">Approved</span></div>
       <img src="${esc(s.signature_png)}" alt="Signature of ${esc(s.name)}" style="display:block;width:100%;height:96px;object-fit:contain;margin-top:10px;background:#F7F9FE;border-radius:12px">
@@ -512,7 +508,7 @@ function render() {
   if (!S.token || !S.data) { if (S.screen !== 'login') S.screen = 'login'; }
   const views = { login, home, create, approve: () => S.cheque && S.chk ? approve() : home(), result: () => S.result ? resultScr() : home(), sent: () => S.result ? resultScr() : home(), detail: detailScr, qr: qrScr };
   app.innerHTML = (views[S.screen] || home)();
-  if ((S.screen === 'approve' && S.chk) || S.screen === 'create') setupSig();
+  if (S.screen === 'approve' && S.chk) setupSig();
 }
 
 // ================== WebAuthn (Face ID / fingerprint) ==================
@@ -572,7 +568,7 @@ function setupSig() {
 }
 function updateCreateBtn() {
   const f = S.form, btn = app.querySelector('[data-a="submitCheque"]'), amt = parseInt(f.amount || '0', 10);
-  if (btn) btn.disabled = S.busy || !(f.payee && amt > 0 && amt <= S.data.company.available && f.purpose.trim() && f.signed);
+  if (btn) btn.disabled = S.busy || !(f.payee && amt > 0 && amt <= S.data.company.available && f.purpose.trim());
 }
 function keepScroll(fn) { const t = $('apScroll')?.scrollTop; fn(); const sc = $('apScroll'); if (sc && t != null) sc.scrollTop = t; }
 
@@ -625,10 +621,10 @@ function handleQrText(text) {
 }
 
 // ================== actions ==================
-function startApproval(c, from) {
+function startApproval(c, from, mode) {
   strokes = [];
   S.cheque = c; S.from = from;
-  S.chk = { face: false, faceMethod: null, faceBusy: false, assertion: null, webauthn: null, code: null, entered: '', sms: false, sending: false, signed: false };
+  S.chk = { mode: mode || 'approve', face: false, faceMethod: null, faceBusy: false, assertion: null, webauthn: null, code: null, entered: '', sms: false, sending: false, signed: false };
   S.screen = 'approve'; render(); checkWebAuthn();
 }
 
@@ -676,14 +672,15 @@ app.addEventListener('click', async e => {
     else if (a === 'payee') { f.payee = v; f.picking = false; render(); }
     else if (a === 'date') { f.d = +v; render(); }
     else if (a === 'submitCheque') {
-      S.busy = true; render();
-      try {
-        const r = await api('create', { kind: 'cheque', payeeId: f.payee, amount: parseInt(f.amount, 10), purpose: f.purpose.trim(), days: [0, 7, 30][f.d], signature: setupSig.exportPng() });
-        strokes = []; await refresh(true); afterCreate(r.cheque);
-      } finally { S.busy = false; if (S.screen === 'create') render(); }
+      const p = S.data.payees.find(x => x.id === f.payee), payOn = new Date(); payOn.setDate(payOn.getDate() + [0, 7, 30][f.d]);
+      S.pending = { kind: 'cheque', payeeId: f.payee, amount: parseInt(f.amount, 10), purpose: f.purpose.trim(), days: [0, 7, 30][f.d] };
+      startApproval({ id: 0, kind: 'cheque', payee: p.name, amount: S.pending.amount, purpose: S.pending.purpose, source: 'account',
+        payDate: `${payOn.getFullYear()}-${String(payOn.getMonth() + 1).padStart(2, '0')}-${String(payOn.getDate()).padStart(2, '0')}`, directors: [], approvals: [], needed: 1 }, 'create', 'create');
     }
     else if (a === 'back') {
-      if (S.from === 'detail') { S.screen = 'detail'; render(); loadDetail(S.cheque.id); }
+      if (S.from === 'create') { S.chk = null; go('create'); }
+      else if (S.from === 'qr') { S.chk = null; S.screen = 'qr'; render(); }
+      else if (S.from === 'detail') { S.screen = 'detail'; render(); loadDetail(S.cheque.id); }
       else { S.cheque = null; go('home'); refresh(true); }
     }
     else if (a === 'face') {
@@ -714,6 +711,17 @@ app.addEventListener('click', async e => {
       const k = S.chk;
       // A Face ID check is only valid for a short time, so do it again if it may have expired.
       S.busy = true; keepScroll(render);
+      if (k.mode === 'create') {
+        try {
+          const r = await api('create', { ...S.pending, otp: k.entered, signature: setupSig.exportPng(), face: k.faceMethod === 'webauthn' ? { method: 'webauthn', assertion: k.assertion } : { method: 'simulated' } });
+          strokes = []; S.pending = null; S.qr = null; await refresh(true); S.busy = false; afterCreate(r.cheque); return;
+        } catch (err) {
+          toast(err.message, true);
+          if (/Face check|Face scan/.test(err.message)) Object.assign(k, { face: false, assertion: null });
+          if (/SMS code/.test(err.message)) Object.assign(k, { sms: false, entered: '', code: null });
+          S.busy = false; keepScroll(render); return;
+        }
+      }
       try {
         const body = { id: S.cheque.id, otp: k.entered, signature: setupSig.exportPng(), face: k.faceMethod === 'webauthn' ? { method: 'webauthn', assertion: k.assertion } : { method: 'simulated' } };
         const r = await api('approve', body);
@@ -730,11 +738,9 @@ app.addEventListener('click', async e => {
     else if (a === 'src') { S.src = v; render(); }
     else if (a === 'qrReset') { S.qr = null; render(); setTimeout(startCam, 50); }
     else if (a === 'qrGo') {
-      const q = S.qr; S.busy = true; render();
-      try {
-        const r = await api('create', { kind: 'qr', merchant: q.merchant, amount: q.amount, ref: q.ref, items: q.items, source: S.src });
-        await refresh(true); S.qr = null; afterCreate(r.cheque);
-      } finally { S.busy = false; if (S.screen === 'qr') render(); }
+      const q = S.qr; stopCam();
+      S.pending = { kind: 'qr', merchant: q.merchant, amount: q.amount, ref: q.ref, items: q.items, source: S.src };
+      startApproval({ id: 0, kind: 'qr', payee: q.merchant, amount: q.amount, purpose: [q.ref, q.items].filter(Boolean).join(' · '), source: S.src, directors: [], approvals: [], needed: 1 }, 'qr', 'create');
     }
   } catch (err) { toast(err.message, true); }
 });
