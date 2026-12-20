@@ -1,0 +1,29 @@
+{
+  "name": "NBV E-Cheque Demo",
+  "short_name": "E-Cheque",
+  "description": "Clickable demo of the NBV E-Cheque Book app by Multi Code Tech Solutions.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A1A3F",
+  "theme_color": "#0A1A3F",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+# Uploads the web demo (the /web folder) to nbv.mctsolution.com on every push to main.
+# Needs 3 repository secrets: FTP_SERVER, FTP_USERNAME, FTP_PASSWORD
+# Optional repository variables: FTP_SERVER_DIR (default ./), FTP_PROTOCOL (default ftps)
+name: Deploy web demo
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/deploy-web.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Upload /web to the subdomain
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          local-dir: ./web/
+          server-dir: ${{ vars.FTP_SERVER_DIR || './' }}

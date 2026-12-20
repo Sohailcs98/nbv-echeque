@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A1A3F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="E-Cheque">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>NBV E-Cheque demo</title>
+<meta name="claude:search" content="A clickable phone-app demo of a digital cheque book for business payments. You can write an E-Cheque, approve it with a simulated face scan, SMS code and finger signature, see the confirmation, and pay a shop by QR code. It looks like a banking app inside a phone frame on a navy background.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--top:52px;color-scheme:light dark;--page:light-dark(#EEF2F8,#060c1e);--pink:light-dark(#0B1530,#E6ECF8);--sub:light-dark(#5B6880,#9FB0CF)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--pink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #2F7BFF;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:48px;align-items:center;min-height:100vh}
+.side h1{font-size:44px;line-height:1.05;margin:10px 0 14px;letter-spacing:-.02em}
+.side p{color:var(--sub);max-width:520px;margin:0 0 18px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700}
+.logo{width:42px;height:42px;border-radius:12px;background:#2DD4BF;color:#fff;font-weight:900;font-size:13px;display:grid;place-items:center}
+.try{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:10px}
+.try li{display:flex;gap:12px;align-items:flex-start;color:var(--sub)}
+.try b{color:var(--pink)}
+.n{flex:none;width:28px;height:28px;border-radius:50%;background:#1E4FD8;color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center}
+.reset{border:0;border-radius:14px;padding:12px 18px;background:light-dark(#fff,#13204a);color:var(--pink);font-weight:700;box-shadow:0 6px 18px -10px rgba(10,26,63,.4)}
+.note{font-size:13px;color:var(--sub);margin-top:14px}
+.phone{width:390px;height:820px;border-radius:58px;padding:10px;background:linear-gradient(145deg,#2A3346,#0B0F19 45%,#1C2333);box-shadow:inset 0 0 0 2px #3A4458,0 50px 90px -30px rgba(3,10,30,.6);justify-self:center}
+.screen{position:relative;width:100%;height:100%;border-radius:48px;overflow:hidden;background:#F4F7FB}
+.island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:110px;height:32px;border-radius:20px;background:#000;z-index:9}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);gap:24px;padding-top:16px}.side h1{font-size:32px}.side .try{display:none}}
+@media(max-width:500px){:root{--top:calc(env(safe-area-inset-top) + 10px)}html,body{background:#F4F7FB}.wrap{display:block;padding:0;min-height:0}.side{display:none}.phone{width:100%;height:100vh;height:100dvh;border-radius:0;padding:0;box-shadow:none;background:none}.screen{border-radius:0}.island{display:none}}
+</style>
+<main class="wrap">
+  <section class="side">
+    <div class="brand"><span class="logo">NBV</span> E-Cheque Book · clickable demo</div>
+    <h1>Try the app right here.</h1>
+    <p>The same 5 screens as the phone app, running in your browser. Tap through it just like on a phone.</p>
+    <ol class="try">
+      <li><span class="n">1</span><span><b>New E-Cheque:</b> choose a payee, type an amount and a reference.</span></li>
+      <li><span class="n">2</span><span><b>3-step check:</b> face scan, SMS code (shown on screen), then sign with your finger or mouse.</span></li>
+      <li><span class="n">3</span><span><b>Confirmation:</b> the money is set aside and your balance updates.</span></li>
+      <li><span class="n">4</span><span><b>Scan &amp; Pay:</b> pick a sample shop QR code and pay from your account or PayAfter.</span></li>
+    </ol>
+    <button class="reset" id="reset">Start the demo again</button>
+    <div class="note">Sample data only. No real money moves. Camera and Face ID are simulated in the browser; the phone app uses the real ones.</div>
+  </section>
+  <div class="phone"><div class="screen"><div class="island"></div><div id="app"></div></div></div>
+</main>
+
+<style>
+#app{position:absolute;inset:0;display:flex;flex-direction:column;color:#0B1530;font-size:15px}
+.scroll-y{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.top{display:flex;align-items:center;padding:var(--top) 16px 10px;gap:8px}
+.top h2{flex:1;text-align:center;font-size:17px;margin:0}
+.ib{width:40px;height:40px;border:0;border-radius:12px;background:transparent;display:grid;place-items:center;color:inherit}
+.tag{font-size:12px;font-weight:700;color:#1E4FD8;width:40px;text-align:right}
+.pad{padding:0 16px calc(28px + env(safe-area-inset-bottom))}
+.card{background:#fff;border-radius:20px;padding:16px;box-shadow:0 8px 22px -14px rgba(10,26,63,.35)}
+.lbl{font-size:12px;font-weight:700;color:#7A869C;text-transform:uppercase;letter-spacing:.05em;margin:18px 0 8px}
+.btn{width:100%;height:54px;border:0;border-radius:17px;background:#1E4FD8;color:#fff;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn:disabled{background:#A9B8D9;cursor:not-allowed}
+.ghost{border:0;border-radius:13px;background:#E7EEFF;color:#1E4FD8;font-weight:700;padding:10px 14px;font-size:14px}
+.ghost:disabled{opacity:.4}
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;white-space:nowrap}
+.blue{background:#E7EEFF;color:#1E4FD8}.amber{background:#FFF3DC;color:#B45309}.violet{background:#F0EAFF;color:#6D28D9}.green{background:#DDF7EC;color:#047857}.turq{background:#DDF7F3;color:#0E9F8E}
+.av{flex:none;border-radius:50%;color:#fff;font-weight:800;display:grid;place-items:center}
+.row{display:flex;align-items:center;gap:12px}
+.muted{color:#7A869C;font-size:12.5px}
+.notice{display:flex;gap:8px;border-radius:14px;padding:11px 12px;font-size:13px;line-height:1.4;font-weight:500}
+.notice.b{background:#E7EEFF;color:#1E4FD8}.notice.a{background:#FFF6E5;color:#B45309}
+svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const app = $('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const group = n => String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const vuv = n => 'VUV ' + group(n);
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fdate = d => `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+const inDays = k => { const d = new Date(); d.setDate(d.getDate() + k); return fdate(d); };
+
+const P = {
+  back:'<path d="M15 18l-6-6 6-6"/>', plus:'<path d="M12 5v14M5 12h14"/>', scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M9 10v.5M15 10v.5M9 15.5s1.2 1.3 3 1.3 3-1.3 3-1.3"/>',
+  qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20.5 14v.01M14 20.5h.01M17.5 20.5h3.5v-3"/>',
+  trend:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', check:'<path d="M5 12l5 5 9-10"/>',
+  ok:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>', x:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>', chev:'<path d="M6 9l6 6 6-6"/>',
+  wallet:'<path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16" cy="14" r="1.3"/>',
+  msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', redo:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
+  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>', home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>', flask:'<path d="M9 2h6M10 2v7L4 20a1.5 1.5 0 0 0 1.3 2h13.4A1.5 1.5 0 0 0 20 20l-6-11V2"/>'
+};
+const ic = (n, s = 22, st = '') => `<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px;${st}">${P[n]}</svg>`;
+const av = (t, c, s = 40) => `<div class="av" style="width:${s}px;height:${s}px;background:${c};font-size:${s*.36}px">${esc(t)}</div>`;
+
+const PAYEES = [
+  {id:'p1', name:'Island Fuel Depot Ltd', acct:'NBV ••4471', ini:'IF', c:'#F59E0B'},
+  {id:'p2', name:'Pacific Hardware Supplies', acct:'BSP ••2093', ini:'PH', c:'#2DD4BF'},
+  {id:'p3', name:'Santo Copra Co-op', acct:'NBV ••8812', ini:'SC', c:'#10B981'},
+  {id:'p4', name:'Efate Wholesale', acct:'ANZ ••3307', ini:'EW', c:'#6366F1'},
+  {id:'p5', name:'Island Hardware & Timber', acct:'BRED ••5120', ini:'IH', c:'#EF4444'}];
+const SHOPS = [
+  {merchant:'Pacific Hardware Supplies', amount:126000, ref:'INV-4092', items:'Roofing iron & fixings', ini:'PH'},
+  {merchant:'Island Fuel Depot', amount:48500, ref:'QR-77812', items:'Fleet refuel', ini:'IF'},
+  {merchant:'Island Hardware & Timber', amount:910000, ref:'INV-5120', items:'Timber for site 4', ini:'IH'}];
+const STATUS = {reserved:['Money set aside','blue'], awaiting:['Needs approval','amber'], scheduled:['Scheduled','violet'], cleared:['Paid','green'], paid:['Paid','green']};
+
+const fresh = () => ({
+  screen:'home', available:4820000, reserved:1250000, paLimit:750000, paUsed:165000,
+  cheques:[
+    {id:'ECQ-2028-000418', payee:'Island Fuel Depot Ltd', ini:'IF', c:'#F59E0B', amount:385000, date:'15 Jul 2028', status:'reserved'},
+    {id:'ECQ-2028-000417', payee:'Pacific Hardware Supplies', ini:'PH', c:'#2DD4BF', amount:126500, date:'12 Jul 2028', status:'awaiting'},
+    {id:'ECQ-2028-000416', payee:'Santo Copra Co-op', ini:'SC', c:'#10B981', amount:940000, date:'30 Jul 2028', status:'scheduled'},
+    {id:'ECQ-2028-000415', payee:'Efate Wholesale', ini:'EW', c:'#6366F1', amount:212750, date:'8 Jul 2028', status:'cleared'}],
+  form:{payee:null, picking:false, amount:'', ref:'', d:0},
+  pending:null, from:'home', chk:{face:false, faceBusy:false, code:null, entered:'', sms:false, err:'', signed:false},
+  qr:null, src:'account', result:null
+});
+let S = fresh();
+let strokes = []; // signature strokes (kept outside S; redrawn on render)
+const hot = self.claude?.hot;
+hot?.snapshot?.(() => S);
+
+function set(patch) { Object.assign(S, patch); render(); }
+function go(screen) { set({screen}); }
+const nextRef = () => 'ECQ-2028-' + String(Math.max(...S.cheques.map(c => +c.id.slice(-6))) + 1).padStart(6, '0');
+
+// ---------- Screens ----------
+function home() {
+  const tot = S.available + S.reserved, awaiting = S.cheques.filter(c => c.status === 'awaiting').length;
+  const acts = [['plus','New<br>E-Cheque','new'],['scan','Approvals','appr',awaiting],['qr','Scan<br>&amp; Pay','qr'],['trend','PayAfter','qr']];
+  return `<div class="scroll-y">
+  <div style="background:#0A1A3F;color:#fff;padding:calc(var(--top) + 2px) 16px 22px;border-radius:0 0 28px 28px">
+    <div class="row"><div class="logo" style="width:42px;height:42px">NBV</div>
+      <div style="flex:1"><div style="font-size:12.5px;opacity:.7">Good morning</div><b style="font-size:16px">Tanna Agri Supplies Ltd</b></div>
+      <div class="ib" style="background:rgba(255,255,255,.12)">${ic('bell',20)}</div></div>
+    <div style="margin-top:18px;padding:16px 18px;border-radius:20px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16)">
+      <div style="font-size:12.5px;opacity:.75">Available balance</div>
+      <div style="font-size:30px;font-weight:800;letter-spacing:-.02em;margin:2px 0 6px">${vuv(S.available)}</div>
+      <div class="row" style="gap:6px;font-size:12.5px;color:#BFF5EC">${ic('lock',14)} ${vuv(S.reserved)} set aside for E-Cheques</div>
+      <div style="height:8px;border-radius:8px;background:rgba(45,212,191,.85);margin-top:10px;overflow:hidden"><div style="height:100%;width:${S.available/tot*100}%;background:#fff"></div></div>
+    </div></div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:18px 12px 4px">
+    ${acts.map(([i,t,a,b]) => `<button data-a="${a}" style="border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:600;color:#33405A;line-height:1.2">
+      <span style="position:relative;width:56px;height:56px;border-radius:18px;background:#fff;display:grid;place-items:center;color:#1E4FD8;box-shadow:0 6px 16px -8px rgba(10,26,63,.3)">${ic(i,24)}${b ? `<i style="position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;border-radius:10px;background:#EF4444;color:#fff;font-style:normal;font-size:11px;font-weight:800;display:grid;place-items:center">${b}</i>` : ''}</span>${t}</button>`).join('')}
+  </div>
+  <div class="pad">
+    <div class="row" style="margin-top:14px;padding:12px 14px;border-radius:16px;background:#E9FBF8;border:1px solid #BDEFE6;color:#0E7C70">${ic('trend')}<div><b style="font-size:13.5px">PayAfter limit · proposed</b><div style="font-size:12.5px;color:#3F8F85">${vuv(S.paLimit - S.paUsed)} available of ${vuv(S.paLimit)}</div></div></div>
+    <div class="row" style="justify-content:space-between;margin:20px 0 10px"><b style="font-size:16px">Recent E-Cheques</b><span style="font-size:12.5px;color:#1E4FD8;font-weight:600">${S.cheques.length} total</span></div>
+    <div class="card" style="padding:4px 0">
+      ${S.cheques.map((c, k) => { const [l, kind] = STATUS[c.status]; return `<div class="row" style="padding:11px 14px;${k < S.cheques.length - 1 ? 'border-bottom:1px solid #EEF2F8' : ''}">
+        ${av(c.ini, c.c)}<div style="flex:1"><b style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.payee)}</b><span class="muted">${c.id.slice(-6)} · ${esc(c.date)}</span></div>
+        <div style="text-align:right"><b style="font-size:13.5px">${vuv(c.amount)}</b><div style="margin-top:4px"><span class="pill ${kind}">${l}</span></div></div></div>`; }).join('')}
+    </div>
+    <p class="muted" style="text-align:center;margin-top:16px">Demo · sample data only · <button data-a="resetAll" style="border:0;background:none;color:#1E4FD8;font-weight:700;font-size:12.5px;padding:6px">Reset demo</button></p>
+  </div></div>`;
+}
+
+function create() {
+  const f = S.form, amt = parseInt(f.amount || '0', 10), enough = amt > 0 && amt <= S.available;
+  const p = PAYEES.find(x => x.id === f.payee), dOpt = [['Today',0],['In 7 days',7],['In 30 days',30]];
+  const ready = p && enough && f.ref.trim();
+  return `<div class="top"><button class="ib" data-a="home" aria-label="Back">${ic('back',24)}</button><h2>New E-Cheque</h2><span class="tag">1 / 3</span></div>
+  <div class="scroll-y"><div class="pad">
+    <div class="lbl" style="margin-top:4px">Pay to</div>
+    <button data-a="pick" class="card row" style="width:100%;border:0;text-align:left">${p ? `${av(p.ini, p.c, 36)}<div style="flex:1"><b style="font-size:14.5px">${esc(p.name)}</b><div class="muted">${p.acct} · verified payee</div></div>` : '<span style="flex:1;color:#9AA5B8">Choose who to pay</span>'}${ic('chev',20,'color:#8A96AD')}</button>
+    ${f.picking ? `<div class="card" style="margin-top:8px;padding:4px">${PAYEES.map(x => `<button data-a="payee" data-v="${x.id}" class="row" style="width:100%;border:0;background:none;text-align:left;padding:9px;border-radius:12px">${av(x.ini, x.c, 32)}<div style="flex:1"><b style="font-size:14px">${esc(x.name)}</b><div class="muted">${x.acct}</div></div></button>`).join('')}</div>` : ''}
+    <div class="lbl">Amount</div>
+    <label class="card row" style="${amt ? `outline:1.5px solid ${enough ? '#1E4FD8' : '#DC2626'}` : ''}"><b style="color:#7A869C;font-size:17px">VUV</b>
+      <input id="amt" inputmode="numeric" placeholder="0" value="${f.amount ? group(f.amount) : ''}" style="flex:1;border:0;outline:0;font:800 28px Inter;color:#0B1530;width:100%;background:none" aria-label="Amount in vatu"></label>
+    ${amt ? `<div class="row" style="gap:6px;margin-top:8px;font-size:13px;font-weight:600;color:${enough ? '#047857' : '#DC2626'}">${ic(enough ? 'ok' : 'x',16)}${enough ? `Enough money · ${vuv(S.available)} available` : 'Not enough money. No funds, no send.'}</div>` : ''}
+    <div class="lbl">What is it for?</div>
+    <div class="card"><input id="ref" maxlength="40" placeholder="e.g. INV-2291 Diesel supply" value="${esc(f.ref)}" style="width:100%;border:0;outline:0;font:16px Inter;color:#0B1530;background:none"></div>
+    <div class="lbl">Payment date</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${dOpt.map(([t], k) => `<button data-a="date" data-v="${k}" style="padding:11px 4px;border-radius:13px;font-weight:700;font-size:13.5px;border:1.5px solid ${f.d === k ? '#1E4FD8' : '#E3E9F2'};background:${f.d === k ? '#F3F7FF' : '#fff'};color:${f.d === k ? '#1E4FD8' : '#5B6880'}">${t}</button>`).join('')}</div>
+    <div class="row muted" style="gap:6px;margin-top:8px;font-size:13px">${ic('cal',16)} Pays out on ${inDays(dOpt[f.d][1])}${f.d ? ' (post-dated)' : ''}</div>
+    <div class="notice b" style="margin-top:16px">${ic('lock',18)}<span>When approved, this money is set aside straight away, so the E-Cheque cannot bounce.</span></div>
+    <button class="btn" data-a="toApprove" style="margin-top:16px" ${ready ? '' : 'disabled'}>Continue to approval ${ic('arrow',20)}</button>
+  </div></div>`;
+}
+
+function step(n, title, sub, done, locked) {
+  return `<div class="row"><div style="width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;background:${done ? '#10B981' : locked ? '#C3CCDC' : '#1E4FD8'}">${done ? ic('check',16) : n}</div>
+  <div style="flex:1"><b style="font-size:15px">${title}</b><div class="muted">${sub}</div></div>${done ? '<span class="pill green">Done</span>' : ''}</div>`;
+}
+
+function approve() {
+  const p = S.pending, k = S.chk, all = k.face && k.sms && k.signed, isQr = p.kind === 'qr';
+  return `<div class="top"><button class="ib" data-a="back" aria-label="Back">${ic('back',24)}</button><h2>3-Step Check</h2><span class="tag">2 / 3</span></div>
+  <div class="scroll-y" id="apScroll"><div class="pad">
+    <div class="card"><div class="muted" style="font-size:13px">${isQr ? 'Pay shop' : 'E-Cheque to'} ${esc(p.payee)}</div>
+      <div style="font-size:28px;font-weight:800;letter-spacing:-.02em">${vuv(p.amount)}</div>
+      <div class="muted">${isQr ? 'Ref ' + esc(p.ref) : `Pays on ${esc(p.date)} · ${esc(p.ref)}`}${p.src === 'payafter' ? ' · PayAfter' : ''}</div>
+      <div style="font-size:12.5px;color:#1E4FD8;font-weight:600;margin-top:8px">Approving as J. Kalo, Managing Director</div></div>
+
+    <div class="card" style="margin-top:12px">${step(1, 'Face scan', 'Look at your phone to confirm it\u2019s you', k.face)}
+      ${!k.face ? (k.faceBusy ? `<div style="display:grid;place-items:center;padding:16px 0 4px">${faceSvg()}<b style="color:#1E4FD8;margin-top:8px">Scanning…</b></div>` : `<button class="btn" data-a="face" style="margin-top:14px">${ic('scan',20)} Scan my face</button>`) : ''}</div>
+
+    <div class="card" style="margin-top:12px;${k.face ? '' : 'opacity:.55'}">${step(2, 'SMS code', 'A 6-digit code goes to +678 ••• ••47', k.sms, !k.face)}
+      ${k.face && !k.sms ? (k.code === null ? `<button class="btn" data-a="send" style="margin-top:14px">${ic('msg',20)} Send me the code</button>` :
+      `<div class="notice a" style="margin-top:14px">${ic('flask',18)}<span>Demo mode: your code is <b>${k.code}</b>. In the real app it arrives by SMS.</span></div>
+       <input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${k.entered}" aria-label="SMS code"
+        style="display:block;width:100%;margin-top:12px;text-align:center;letter-spacing:14px;font:800 26px Inter;padding:12px;border-radius:14px;border:1.5px solid ${k.err ? '#DC2626' : '#C9D6F0'};background:#F7F9FE;color:#0B1530">
+       ${k.err ? `<div style="color:#DC2626;font-size:13px;font-weight:600;text-align:center;margin-top:8px">${k.err}</div>` : ''}
+       <div style="text-align:center;margin-top:10px"><button class="ghost" data-a="send">${ic('redo',16,'vertical-align:-3px')} Send code again</button></div>`) : ''}</div>
+
+    <div class="card" style="margin-top:12px;${k.sms ? '' : 'opacity:.55'}">${step(3, 'Finger signature', 'Sign just like a paper cheque', k.signed, !k.sms)}
+      <div style="position:relative;margin-top:14px;height:150px;border-radius:16px;border:1.5px dashed #BFD0EE;background:#F7F9FE;overflow:hidden">
+        <div style="position:absolute;left:20px;right:20px;bottom:32px;height:1px;background:#C9D6F0"></div>
+        ${strokes.length ? '' : `<div style="position:absolute;inset:0;display:grid;place-items:center;color:#8A96AD;font-weight:600;font-size:14px;pointer-events:none">${k.sms ? 'Sign here with your finger' : 'Complete the steps above first'}</div>`}
+        <canvas id="sig" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;${k.sms ? '' : 'pointer-events:none'}"></canvas></div>
+      <div style="text-align:right;margin-top:8px"><button class="ghost" data-a="clear" ${strokes.length ? '' : 'disabled'}>Clear</button></div></div>
+
+    <button class="btn" data-a="approve" style="margin-top:16px" ${all ? '' : 'disabled'}>${ic(all ? 'shield' : 'lock',20)} ${all ? 'Approve and set money aside' : 'Complete all 3 steps'}</button>
+  </div></div>`;
+}
+
+function faceSvg() {
+  return `<svg width="120" height="120" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="none" stroke="#E3E9F2" stroke-width="7"/>
+  <circle cx="100" cy="100" r="92" fill="none" stroke="#2F7BFF" stroke-width="7" stroke-linecap="round" stroke-dasharray="150 430"><animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="1s" repeatCount="indefinite"/></circle>
+  <g stroke="#1E4FD8" stroke-opacity=".55" stroke-width="1.5" fill="none"><ellipse cx="100" cy="98" rx="44" ry="56"/><path d="M60 80 Q100 60 140 80 M58 100 Q100 88 142 100 M62 122 Q100 116 138 122 M100 42 V154"/></g>
+  <circle cx="82" cy="90" r="3.5" fill="#1E4FD8"/><circle cx="118" cy="90" r="3.5" fill="#1E4FD8"/><path d="M86 128 Q100 136 114 128" stroke="#1E4FD8" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+}
+
+function confirmScr() {
+  const r = S.result, isQr = r.kind === 'qr';
+  const rows = [['Reference', r.id], [isQr ? 'Shop' : 'Payee', r.payee], [isQr ? 'Invoice' : 'For', r.ref], [isQr ? 'Date' : 'Payment date', r.date], ['Verified by', 'Face · SMS · Signature']];
+  return `<div class="scroll-y"><div class="pad" style="padding-top:calc(var(--top) + 8px)">
+    <div style="display:grid;place-items:center;text-align:center">
+      <div style="width:124px;height:124px;border-radius:50%;background:rgba(16,185,129,.12);display:grid;place-items:center"><div style="width:94px;height:94px;border-radius:50%;background:#10B981;display:grid;place-items:center;color:#fff">${ic('check',50,'stroke-width:2.6')}</div></div>
+      <h2 style="margin:16px 0 2px;font-size:23px">${isQr ? 'Payment complete' : 'E-Cheque issued'}</h2>
+      <div class="muted" style="font-size:14px">${isQr ? 'The shop can hand over the goods now' : 'All 3 checks passed'}</div>
+      <div style="font-size:34px;font-weight:800;letter-spacing:-.02em;margin-top:12px">${vuv(r.amount)}</div></div>
+    <div class="card" style="margin-top:16px;background:#E9FBF8;border:1px solid #BDEFE6;box-shadow:none;color:#0E7C70">
+      <div class="row" style="gap:8px">${ic(isQr ? 'ok' : 'lock',18)}<b>${isQr ? 'PAID receipt sent to the shop' : 'Money set aside'}</b></div>
+      <div style="height:8px;border-radius:8px;background:#0E9F8E;margin:10px 0"></div>
+      <div style="font-size:13px;color:#3F8F85">${isQr ? (r.src === 'payafter' ? 'Paid with PayAfter. Repay NBV by the agreed due date.' : 'Paid from your account.') : `Paid to ${esc(r.payee)} on ${esc(r.date)}. It cannot bounce.`}</div></div>
+    <div class="card" style="margin-top:12px;padding:4px 16px">${rows.map(([a, b], k) => `<div class="row" style="justify-content:space-between;padding:11px 0;${k < rows.length - 1 ? 'border-bottom:1px solid #EAEFF6' : ''}"><span class="muted" style="font-size:14px">${a}</span><b style="font-size:14px;text-align:right">${esc(b)}</b></div>`).join('')}</div>
+    <button class="btn" data-a="home" style="margin-top:20px">${ic('home',20)} Back to home</button>
+  </div></div>`;
+}
+
+function qrScr() {
+  if (S.qr) {
+    const q = S.qr, left = S.paLimit - S.paUsed, okA = q.amount <= S.available, okP = q.amount <= left, ready = S.src === 'account' ? okA : okP;
+    const opt = (id, i, t, sub, ok) => `<button data-a="src" data-v="${id}" class="row" style="width:100%;text-align:left;padding:13px;border-radius:16px;margin-bottom:10px;border:1.5px solid ${S.src === id ? '#1E4FD8' : '#E3E9F2'};background:${S.src === id ? '#F3F7FF' : '#fff'};color:${S.src === id ? '#1E4FD8' : '#8A96AD'}">
+      ${ic(i,24)}<div style="flex:1;color:#0B1530"><b style="font-size:14.5px">${t}</b><div class="muted" style="${ok ? '' : 'color:#DC2626'}">${ok ? sub : 'Not enough for this payment'}</div></div>
+      <span style="width:22px;height:22px;border-radius:50%;border:${S.src === id ? '7px solid #1E4FD8' : '2px solid #CBD5E6'}"></span></button>`;
+    return `<div class="top"><button class="ib" data-a="qrReset" aria-label="Back">${ic('back',24)}</button><h2>Pay Shop</h2><span class="tag"></span></div>
+    <div class="scroll-y"><div class="pad">
+      <div class="card row">${av(q.ini, '#0E9F8E', 46)}<div style="flex:1"><b>${esc(q.merchant)}</b><div class="muted">E-Cheque shop · Invoice ${esc(q.ref)}</div></div><span style="color:#10B981">${ic('ok')}</span></div>
+      <div style="text-align:center;font-size:34px;font-weight:800;letter-spacing:-.02em;margin-top:22px">${vuv(q.amount)}</div>
+      <div class="muted" style="text-align:center;font-size:14px">${esc(q.items)}</div>
+      <div class="lbl" style="margin-top:22px">Pay from</div>
+      ${opt('account', 'wallet', 'Business account', vuv(S.available) + ' available', okA)}
+      ${opt('payafter', 'trend', 'PayAfter (proposed)', vuv(left) + ' of limit available', okP)}
+      ${S.src === 'payafter' ? `<div class="notice a">${ic('flask',18)}<span>PayAfter is a proposed NBV lending feature. NBV pays the shop now; you repay NBV by the agreed due date. Any charge is shown before you confirm.</span></div>` : ''}
+      <button class="btn" data-a="qrGo" style="margin-top:18px" ${ready ? '' : 'disabled'}>Continue to 3-step check ${ic('arrow',20)}</button>
+    </div></div>`;
+  }
+  return `<div style="flex:1;display:flex;flex-direction:column;background:#05070C;color:#fff">
+    <div class="top"><button class="ib" data-a="home" aria-label="Back" style="color:#fff">${ic('back',24)}</button><h2>Scan to Pay</h2><span class="tag"></span></div>
+    <div style="flex:1;margin:8px 16px;border-radius:24px;background:radial-gradient(circle at 50% 45%,#2A3550,#0B0F19 75%);display:grid;place-items:center;position:relative">
+      <div style="position:relative;width:200px;height:200px">
+        ${['top:0;left:0;border-width:5px 0 0 5px;border-radius:16px 0 0 0','top:0;right:0;border-width:5px 5px 0 0;border-radius:0 16px 0 0','bottom:0;left:0;border-width:0 0 5px 5px;border-radius:0 0 0 16px','bottom:0;right:0;border-width:0 5px 5px 0;border-radius:0 0 16px 0'].map(s => `<i style="position:absolute;width:42px;height:42px;border:solid #2DD4BF;${s}"></i>`).join('')}
+        <div style="position:absolute;inset:24px;display:grid;place-items:center;color:#5B6880">${ic('qr',90,'stroke-width:1.4')}</div></div>
+      <div style="position:absolute;bottom:16px;left:16px;right:16px;text-align:center;font-size:13px;color:#AFC0E0">The browser demo can't use your camera. Pick a sample shop code below.</div></div>
+    <div style="background:#fff;color:#0B1530;border-radius:26px 26px 0 0;padding:18px 16px calc(26px + env(safe-area-inset-bottom))">
+      <div style="text-align:center;margin-bottom:12px"><span class="pill turq">No surcharge at the counter</span></div>
+      ${SHOPS.map((s, k) => `<button data-a="shop" data-v="${k}" class="row" style="width:100%;border:1.5px solid #E3E9F2;background:#fff;border-radius:14px;padding:10px 12px;margin-top:8px;text-align:left">${av(s.ini, '#0E9F8E', 34)}<div style="flex:1"><b style="font-size:14px">${esc(s.merchant)}</b><div class="muted">${esc(s.items)}</div></div><b style="font-size:13.5px">${vuv(s.amount)}</b></button>`).join('')}
+    </div></div>`;
+}
+
+// ---------- Render ----------
+function render() {
+  const v = {home, create, approve: () => S.pending ? approve() : home(), confirm: () => S.result ? confirmScr() : home(), qr: qrScr}[S.screen] || home;
+  app.innerHTML = v();
+  if (S.screen === 'approve' && S.pending) setupSig();
+}
+
+// ---------- Signature canvas ----------
+function setupSig() {
+  const cv = $('sig'); if (!cv) return;
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#1E3A8A';
+  const draw = () => { g.clearRect(0, 0, r.width, r.height); strokes.forEach(s => { g.beginPath(); s.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); if (s.length === 1) g.lineTo(s[0][0] + .5, s[0][1] + .5); g.stroke(); }); };
+  draw();
+  let cur = null;
+  const pt = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  cv.onpointerdown = e => { cur = [pt(e)]; strokes.push(cur); cv.setPointerCapture(e.pointerId); draw(); };
+  cv.onpointermove = e => { if (!cur) return; cur.push(pt(e)); draw(); };
+  cv.onpointerup = cv.onpointercancel = () => { if (!cur) return; cur = null; if (!S.chk.signed) { const top = $('apScroll')?.scrollTop; S.chk.signed = true; render(); const sc = $('apScroll'); if (sc && top != null) sc.scrollTop = top; } else render(); };
+}
+
+function keepScroll(fn) { const t = $('apScroll')?.scrollTop; fn(); const sc = $('apScroll'); if (sc && t != null) sc.scrollTop = t; }
+
+// ---------- Events ----------
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const a = b.dataset.a, v = b.dataset.v, f = S.form;
+  if (a === 'resetAll') { S = fresh(); strokes = []; render(); }
+  else if (a === 'home') { set({screen:'home', qr:null, src:'account'}); }
+  else if (a === 'new') { set({screen:'create', form:{payee:null, picking:false, amount:'', ref:'', d:0}}); }
+  else if (a === 'qr') { set({screen:'qr', qr:null, src:'account'}); }
+  else if (a === 'appr') {
+    const c = S.cheques.find(x => x.status === 'awaiting');
+    if (!c) return go('create');
+    startApproval({kind:'cheque', payee:c.payee, ini:c.ini, c:c.c, amount:c.amount, ref:c.id, date:c.date, src:'account', existing:c.id}, 'home');
+  }
+  else if (a === 'pick') { f.picking = !f.picking; render(); }
+  else if (a === 'payee') { f.payee = v; f.picking = false; render(); }
+  else if (a === 'date') { f.d = +v; render(); }
+  else if (a === 'toApprove') {
+    const p = PAYEES.find(x => x.id === f.payee), days = [0, 7, 30][f.d];
+    startApproval({kind:'cheque', payee:p.name, ini:p.ini, c:p.c, amount:parseInt(f.amount, 10), ref:f.ref.trim(), date:inDays(days), src:'account'}, 'create');
+  }
+  else if (a === 'back') { go(S.from); }
+  else if (a === 'face') { keepScroll(() => { S.chk.faceBusy = true; render(); }); setTimeout(() => keepScroll(() => { S.chk.faceBusy = false; S.chk.face = true; render(); }), 1600); }
+  else if (a === 'send') { keepScroll(() => { Object.assign(S.chk, {code:String(Math.floor(100000 + Math.random() * 900000)), entered:'', err:''}); render(); }); setTimeout(() => $('code')?.focus({preventScroll:true}), 50); }
+  else if (a === 'clear') { keepScroll(() => { strokes = []; S.chk.signed = false; render(); }); }
+  else if (a === 'approve') { b.disabled = true; b.textContent = 'Approving…'; setTimeout(complete, 800); }
+  else if (a === 'shop') { set({qr:{...SHOPS[+v]}, src:'account'}); }
+  else if (a === 'src') { set({src:v}); }
+  else if (a === 'qrReset') { set({qr:null, src:'account'}); }
+  else if (a === 'qrGo') { const q = S.qr; startApproval({kind:'qr', payee:q.merchant, ini:q.ini, c:'#0E9F8E', amount:q.amount, ref:q.ref, date:fdate(new Date()), src:S.src}, 'qr'); }
+});
+
+app.addEventListener('input', e => {
+  const t = e.target, f = S.form;
+  if (t.id === 'amt') {
+    f.amount = t.value.replace(/\D/g, '').slice(0, 10);
+    const pos = t.value.length - t.selectionStart; render();
+    const n = $('amt'); n.focus(); const p = Math.max(0, n.value.length - pos); n.setSelectionRange(p, p);
+  } else if (t.id === 'ref') {
+    f.ref = t.value;
+    const btn = app.querySelector('[data-a="toApprove"]'), amt = parseInt(f.amount || '0', 10);
+    if (btn) btn.disabled = !(f.payee && amt > 0 && amt <= S.available && f.ref.trim());
+  } else if (t.id === 'code') {
+    const d = t.value.replace(/\D/g, '').slice(0, 6); S.chk.entered = d; t.value = d;
+    if (d.length === 6) keepScroll(() => { if (d === S.chk.code) { S.chk.sms = true; S.chk.err = ''; } else { S.chk.err = 'That code is not right. Please try again.'; S.chk.entered = ''; } render(); });
+  }
+});
+
+function startApproval(p, from) {
+  strokes = [];
+  set({screen:'approve', pending:p, from, chk:{face:false, faceBusy:false, code:null, entered:'', sms:false, err:'', signed:false}});
+}
+
+function complete() {
+  const p = S.pending, id = p.existing || nextRef();
+  if (p.src === 'payafter') S.paUsed += p.amount;
+  else if (p.kind === 'qr') S.available -= p.amount;
+  else { S.available -= p.amount; S.reserved += p.amount; }
+  const item = {id, payee:p.payee, ini:p.ini, c:p.c, amount:p.amount, date:p.date, status:p.kind === 'qr' ? 'paid' : 'reserved'};
+  S.cheques = p.existing ? S.cheques.map(c => c.id === id ? item : c) : [item, ...S.cheques];
+  strokes = [];
+  set({screen:'confirm', result:{...p, id}, pending:null});
+}
+
+$('reset').addEventListener('click', () => { S = fresh(); strokes = []; render(); });
+
+const start = d => { if (d && d.screen) S = Object.assign(fresh(), d); render(); };
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
