@@ -16,7 +16,7 @@ Sample data only. No real money moves.
 
 | Login | Who | Can approve? |
 |---|---|---|
-| `kalo` | J. Kalo, Managing Director | Yes |
+| `kalo` (rename with `--set-login`) | J. Kalo, Managing Director | Yes |
 | `dubois` | M. Dubois, Director | Yes |
 | `tom` | Tom N., Driver | No, can only request |
 
@@ -27,7 +27,8 @@ Passwords are created on the server when setup runs. They are never stored in th
 ```bash
 bash ~/nbv-echeque/deploy.sh                                # update the site from GitHub (first run also creates logins)
 php ~/nbv.mctsolution.com/api/setup.php --reset-money       # put balances and cheques back to the start
-php ~/nbv.mctsolution.com/api/setup.php --password kalo     # new password for one user
+php ~/nbv.mctsolution.com/api/setup.php --password kalo     # new random password for one user
+php ~/nbv.mctsolution.com/api/setup.php --set-login kalo NEWNAME 'PASSWORD'   # choose your own username and password
 ```
 
 The database is stored in `~/nbv-data/` (outside the website folder). Settings such as the two-director limit are in `web/api/config.php`.

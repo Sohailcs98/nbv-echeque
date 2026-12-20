@@ -4,6 +4,7 @@
 //   php ~/nbv.mctsolution.com/api/setup.php                 first-time setup: creates the database and 3 test logins
 //   php ~/nbv.mctsolution.com/api/setup.php --reset-money   puts balances and cheques back to the start (logins kept)
 //   php ~/nbv.mctsolution.com/api/setup.php --password kalo gives one user a new password
+//   php ~/nbv.mctsolution.com/api/setup.php --set-login kalo nbvmcts 'PASSWORD'   change a username and password
 //   php ~/nbv.mctsolution.com/api/setup.php --reset         deletes EVERYTHING and starts again with new passwords
 //
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
@@ -136,5 +137,24 @@ if ($cmd === '--password') {
   exit;
 }
 
+if ($cmd === '--set-login') {
+  // Example: php setup.php --set-login kalo nbvmcts 'MyPassword'
+  $old = strtolower($argv[2] ?? ''); $new = strtolower($argv[3] ?? ''); $pw = $argv[4] ?? '';
+  if (!preg_match('/^[a-z0-9._-]{3,30}$/', $new)) { out('New username must be 3-30 letters or numbers.'); exit(1); }
+  if (strlen($pw) < 6) { out('Password must be at least 6 characters.'); exit(1); }
+  $st = $pdo->prepare('SELECT id, name, title FROM users WHERE username = ?');
+  $st->execute([$old]);
+  $u = $st->fetch(PDO::FETCH_ASSOC);
+  if (!$u) { out('No user called "' . $old . '".'); exit(1); }
+  $st = $pdo->prepare('SELECT id FROM users WHERE username = ? AND id <> ?');
+  $st->execute([$new, $u['id']]);
+  if ($st->fetch()) { out('The username "' . $new . '" is already used.'); exit(1); }
+  $pdo->prepare('UPDATE users SET username = ?, pass_hash = ?, failed_logins = 0, locked_until = 0 WHERE id = ?')
+      ->execute([$new, password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
+  $pdo->prepare('DELETE FROM sessions WHERE user_id = ?')->execute([$u['id']]);
+  out('Done. ' . $u['name'] . ' (' . $u['title'] . ') now logs in as: ' . $new);
+  exit;
+}
+
 out('The database already exists, so nothing was changed.');
-out('Options:  --reset-money   |   --password USERNAME   |   --reset');
+out('Options:  --reset-money   |   --password USERNAME   |   --set-login OLDNAME NEWNAME PASSWORD   |   --reset');
