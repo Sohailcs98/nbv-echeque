@@ -9,7 +9,31 @@ Multi Code Tech Solutions · www.mctsolution.com
 
 Sample data only. No real money moves.
 
-## How the automatic upload works
+## Client test version (https://nbv.mctsolution.com)
+
+**What's real:** test logins, data shared between phones, the phone's real Face ID or fingerprint (checked by the server), the camera scanning QR codes, finger signatures saved with each approval, two-director approval for VUV 500,000 or more, and a full history of every step.
+**Still test-only:** sample money, and the SMS code is shown on screen instead of sent.
+
+| Login | Who | Can approve? |
+|---|---|---|
+| `kalo` | J. Kalo, Managing Director | Yes |
+| `dubois` | M. Dubois, Director | Yes |
+| `tom` | Tom N., Driver | No, can only request |
+
+Passwords are created on the server when setup runs. They are never stored in this repository.
+
+### Server commands (cPanel Terminal)
+
+```bash
+bash ~/nbv-echeque/deploy.sh                                # update the site from GitHub (first run also creates logins)
+php ~/nbv.mctsolution.com/api/setup.php --reset-money       # put balances and cheques back to the start
+php ~/nbv.mctsolution.com/api/setup.php --password kalo     # new password for one user
+```
+
+The database is stored in `~/nbv-data/` (outside the website folder). Settings such as the two-director limit are in `web/api/config.php`.
+Shop QR codes to scan: **https://nbv.mctsolution.com/qr.html**
+
+## Optional: automatic upload by FTP (GitHub Actions)
 
 Any change to `web/` pushed to the `main` branch runs **.github/workflows/deploy-web.yml**, which uploads the files to the subdomain by FTP. You can watch it under the **Actions** tab.
 

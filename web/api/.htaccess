@@ -1,0 +1,9 @@
+# Only index.php may be opened from the web. config, lib and setup files stay private.
+Options -Indexes
+<FilesMatch "^(config|lib|setup)\.php$">
+  Require all denied
+</FilesMatch>
+# Pass the login token through to PHP on Apache/LiteSpeed
+RewriteEngine On
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
