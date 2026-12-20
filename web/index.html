@@ -49,10 +49,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #2F7B
   <section class="side">
     <div class="brand"><span class="logo">NBV</span> E-Cheque Book <span class="testbadge">Test version</span></div>
     <h1>Client testing</h1>
-    <p>Log in with the test account you were given. Everything is shared live between testers, so a driver can request a payment and a director can approve it from another phone.</p>
+    <p>There are two kinds of login. A <b>customer</b> writes and signs an E-Cheque. The <b>directors</b> log in on their own phones and approve it. Everything is shared live between testers.</p>
     <ol class="steps">
-      <li><span class="n">1</span><span><b>Write an E-Cheque</b> or <b>scan a shop QR code</b>.</span></li>
-      <li><span class="n">2</span><span><b>Approve</b> with your phone's Face ID or fingerprint, the SMS code and your signature.</span></li>
+      <li><span class="n">1</span><span><b>Customer:</b> write an E-Cheque and <b>sign it</b> with your finger, or scan a shop QR code.</span></li>
+      <li><span class="n">2</span><span><b>Directors:</b> approve with your phone's Face ID or fingerprint, the SMS code and your signature.</span></li>
       <li><span class="n">3</span><span>Payments of VUV 500,000 or more need <b>two directors</b>.</span></li>
       <li><span class="n">4</span><span>Tap any E-Cheque to see <b>who approved it</b>, their signatures and the full history.</span></li>
     </ol>
@@ -89,6 +89,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #2F7B
 .notice.b{background:#E7EEFF;color:#1E4FD8}.notice.a{background:#FFF6E5;color:#B45309}.notice.g{background:#E9FBF4;color:#047857}
 .field{width:100%;border:0;outline:0;font-size:16px;color:#0B1530;background:none}
 svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:rgba(255,255,255,.1)}.seg button{border:0;border-radius:12px;padding:11px 6px;font-weight:700;font-size:14.5px;background:none;color:#C5D2EE;display:flex;align-items:center;justify-content:center;gap:7px}.seg button.on{background:#fff;color:#0A1A3F}
+.rolechip{display:inline-block;font-size:11px;font-weight:800;padding:3px 8px;border-radius:20px;letter-spacing:.03em;text-transform:uppercase}
 .spin{width:20px;height:20px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 video{width:100%;height:100%;object-fit:cover}
@@ -123,6 +125,7 @@ const P = {
   arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>', flask:'<path d="M9 2h6M10 2v7L4 20a1.5 1.5 0 0 0 1.3 2h13.4A1.5 1.5 0 0 0 20 20l-6-11V2"/>',
   send:'<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', sign:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   print:'<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', crown:'<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',
   cam:'<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>'
 };
 const ic = (n, s = 22, st = '') => `<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px;${st}" aria-hidden="true">${P[n]}</svg>`;
@@ -156,7 +159,7 @@ function directorsCard(c) {
 
 // ================== state ==================
 let S = {
-  token: store.get('nbv_token'), data: null, screen: 'login', busy: false,
+  token: store.get('nbv_token'), data: null, screen: 'login', busy: false, loginAs: store.get('nbv_as') === 'director' ? 'director' : 'customer',
   form: { payee: null, picking: false, amount: '', purpose: '', d: 0 },
   cheque: null, from: 'home', chk: null, qr: null, src: 'account', result: null, detail: null
 };
@@ -199,49 +202,94 @@ function go(screen) { if (S.screen === 'qr') stopCam(); S.screen = screen; rende
 
 // ================== screens ==================
 function login() {
-  return `<div class="scroll-y" style="background:#0A1A3F;color:#fff"><div class="pad" style="padding-top:calc(var(--top) + 40px)">
-    <div class="logo" style="width:64px;height:64px;font-size:18px;border-radius:18px">NBV</div>
-    <h2 style="font-size:30px;line-height:1.1;margin:22px 0 6px;letter-spacing:-.02em">E-Cheque Book</h2>
-    <span class="testbadge">Test version · sample money</span>
-    <form id="loginForm" style="margin-top:30px">
-      <label class="lbl" for="lu" style="color:#9FB2D8;display:block">Username</label>
+  const dir = S.loginAs === 'director';
+  const accent = dir ? '#A78BFA' : '#2DD4BF', bg = dir ? '#1B1145' : '#0A1A3F';
+  return `<div class="scroll-y" style="background:${bg};color:#fff;transition:background .3s"><div class="pad" style="padding-top:calc(var(--top) + 30px)">
+    <div class="row" style="justify-content:space-between"><div class="logo" style="width:56px;height:56px;font-size:16px;border-radius:16px;background:${accent};color:${bg}">NBV</div><span class="testbadge">Test version · sample money</span></div>
+    <h2 style="font-size:30px;line-height:1.1;margin:22px 0 4px;letter-spacing:-.02em">E-Cheque Book</h2>
+    <p style="margin:0 0 20px;color:#B9C6E4;font-size:14.5px">Who is logging in?</p>
+    <div class="seg" role="tablist">
+      <button type="button" role="tab" aria-selected="${!dir}" data-a="as" data-v="customer" class="${dir ? '' : 'on'}">${ic('user', 18)} Customer</button>
+      <button type="button" role="tab" aria-selected="${dir}" data-a="as" data-v="director" class="${dir ? 'on' : ''}" style="${dir ? 'color:#1B1145' : ''}">${ic('crown', 18)} Director</button></div>
+    <div style="margin-top:14px;padding:13px 14px;border-radius:16px;background:rgba(255,255,255,.07);font-size:13.5px;line-height:1.45;color:#D7E0F3">
+      ${dir ? '<b style="color:#fff">Directors</b> check and approve E-Cheques with Face ID, an SMS code and their signature.' : '<b style="color:#fff">Customers</b> write and sign E-Cheques. The company directors then approve them.'}</div>
+    <form id="loginForm" style="margin-top:8px">
+      <label class="lbl" for="lu" style="color:#9FB2D8;display:block">${dir ? 'Director username' : 'Customer username'}</label>
       <div class="card"><input class="field" id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
       <label class="lbl" for="lp" style="color:#9FB2D8;display:block">Password</label>
       <div class="card"><input class="field" id="lp" type="password" autocomplete="current-password" required></div>
-      <button class="btn" type="submit" style="margin-top:22px;background:#2DD4BF;color:#0A1A3F">${S.busy ? '<span class="spin" style="border-top-color:#0A1A3F"></span>' : 'Log in'}</button>
+      <button class="btn" type="submit" style="margin-top:22px;background:${accent};color:${bg}">${S.busy ? `<span class="spin" style="border-top-color:${bg}"></span>` : `Log in as ${dir ? 'director' : 'customer'}`}</button>
     </form>
     <p style="font-size:13px;color:#9FB2D8;margin-top:22px">Test logins are given by Multi Code Tech Solutions. This is not a real bank app and no real money moves.</p>
   </div></div>`;
 }
 
-function home() {
+function chequeRow(c, k, n, hl) {
+  return `<button data-a="open" data-v="${c.id}" class="row" style="width:100%;border:0;background:${hl ? '#FFFBF2' : 'none'};text-align:left;padding:11px 14px;${k < n - 1 ? 'border-bottom:1px solid #EEF2F8' : ''}">
+    ${av(c.ini, c.color)}<div style="flex:1;min-width:0"><b style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.payee)}</b><span class="muted">${c.status === 'awaiting' && c.approvals.length ? 'Approved by ' + esc(c.approvals.map(a => a.name).join(', ')) : (c.kind === 'qr' ? 'Shop payment' : esc(c.ref.slice(-6))) + ' · ' + (c.kind === 'qr' ? ftime(c.createdAt) : esc(fdate(c.payDate)))}</span></div>
+    <div style="text-align:right"><b style="font-size:13.5px">${vuv(c.amount)}</b><div style="margin-top:4px">${statusPill(c)}</div></div></button>`;
+}
+function listCard(rows, empty, hl) {
+  return `<div class="card" style="padding:4px 0">${rows.length ? rows.map((c, k) => chequeRow(c, k, rows.length, hl && hl(c))).join('') : `<p class="muted" style="padding:16px;text-align:center">${empty}</p>`}</div>`;
+}
+function header(bg, chip, chipCol) {
   const d = S.data, co = d.company, u = d.user, tot = co.available + co.reserved || 1;
-  const mine = d.cheques.filter(c => c.canApprove).length;
-  const acts = [['plus', 'New<br>E-Cheque', 'new'], ['scan', 'Approvals', 'appr', mine], ['qr', 'Scan<br>&amp; Pay', 'qr'], ['print', 'Shop<br>QR codes', 'codes']];
-  return `<div class="scroll-y">
-  <div style="background:#0A1A3F;color:#fff;padding:calc(var(--top) + 2px) 16px 22px;border-radius:0 0 28px 28px">
-    <div class="row"><div class="logo">NBV</div>
-      <div style="flex:1"><div style="font-size:12.5px;opacity:.7">${esc(u.name)} · ${esc(u.title)}</div><b style="font-size:16px">${esc(co.name)}</b></div>
+  return `<div style="background:${bg};color:#fff;padding:calc(var(--top) + 2px) 16px 22px;border-radius:0 0 28px 28px">
+    <div class="row"><div class="logo" style="background:${chipCol};color:${bg}">NBV</div>
+      <div style="flex:1;min-width:0"><div style="font-size:12.5px;opacity:.75;display:flex;gap:6px;align-items:center"><span class="rolechip" style="background:${chipCol};color:${bg}">${chip}</span>${esc(u.name)}</div><b style="font-size:16px">${esc(co.name)}</b></div>
       <button class="ib" data-a="logout" aria-label="Log out" style="background:rgba(255,255,255,.12);color:#fff">${ic('out', 20)}</button></div>
     <div style="margin-top:18px;padding:16px 18px;border-radius:20px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16)">
       <div style="font-size:12.5px;opacity:.75">Available balance</div>
       <div style="font-size:30px;font-weight:800;letter-spacing:-.02em;margin:2px 0 6px">${vuv(co.available)}</div>
-      <div class="row" style="gap:6px;font-size:12.5px;color:#BFF5EC">${ic('lock', 14)} ${vuv(co.reserved)} set aside for E-Cheques</div>
-      <div style="height:8px;border-radius:8px;background:rgba(45,212,191,.85);margin-top:10px;overflow:hidden"><div style="height:100%;width:${co.available / tot * 100}%;background:#fff"></div></div>
-    </div></div>
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:18px 12px 4px">
-    ${acts.map(([i, t, a, b]) => `<button data-a="${a}" style="border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:600;color:#33405A;line-height:1.2">
-      <span style="position:relative;width:56px;height:56px;border-radius:18px;background:#fff;display:grid;place-items:center;color:#1E4FD8;box-shadow:0 6px 16px -8px rgba(10,26,63,.3)">${ic(i, 24)}${b ? `<i style="position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;border-radius:10px;background:#EF4444;color:#fff;font-style:normal;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px">${b}</i>` : ''}</span>${t}</button>`).join('')}
+      <div class="row" style="gap:6px;font-size:12.5px;opacity:.85">${ic('lock', 14)} ${vuv(co.reserved)} set aside for E-Cheques</div>
+      <div style="height:8px;border-radius:8px;background:${chipCol};margin-top:10px;overflow:hidden"><div style="height:100%;width:${co.available / tot * 100}%;background:#fff"></div></div>
+    </div></div>`;
+}
+
+function home() { return S.data.user.side === 'director' ? directorHome() : customerHome(); }
+
+function customerHome() {
+  const d = S.data, co = d.company;
+  const waiting = d.cheques.filter(c => c.status === 'awaiting');
+  const done = d.cheques.filter(c => c.status !== 'awaiting');
+  const acts = [['plus', 'Write<br>E-Cheque', 'new'], ['qr', 'Scan<br>&amp; Pay', 'qr'], ['print', 'Shop<br>QR codes', 'codes']];
+  return `<div class="scroll-y">${header('#0A1A3F', 'Customer', '#2DD4BF')}
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:18px 20px 4px">
+    ${acts.map(([i, t, a]) => `<button data-a="${a}" style="border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:600;color:#33405A;line-height:1.2">
+      <span style="width:56px;height:56px;border-radius:18px;background:${a === 'new' ? '#1E4FD8' : '#fff'};color:${a === 'new' ? '#fff' : '#1E4FD8'};display:grid;place-items:center;box-shadow:0 6px 16px -8px rgba(10,26,63,.3)">${ic(i, 24)}</span>${t}</button>`).join('')}
   </div>
   <div class="pad">
-    ${mine ? `<button data-a="appr" class="notice a" style="width:100%;border:0;margin-top:14px;text-align:left;align-items:center">${ic('clock', 20)}<span><b>${mine} payment${mine > 1 ? 's' : ''} waiting for your approval.</b> Tap to approve.</span></button>` : ''}
-    <div class="row" style="margin-top:14px;padding:12px 14px;border-radius:16px;background:#E9FBF8;border:1px solid #BDEFE6;color:#0E7C70">${ic('trend')}<div><b style="font-size:13.5px">PayAfter limit · proposed</b><div style="font-size:12.5px;color:#3F8F85">${vuv(co.paLimit - co.paUsed)} available of ${vuv(co.paLimit)}</div></div></div>
-    <div class="row" style="justify-content:space-between;margin:20px 0 10px"><b style="font-size:16px">E-Cheques &amp; payments</b><span class="muted">Updates live</span></div>
-    <div class="card" style="padding:4px 0">
-      ${d.cheques.length ? d.cheques.map((c, k) => `<button data-a="open" data-v="${c.id}" class="row" style="width:100%;border:0;background:${c.canApprove ? '#FFFBF2' : 'none'};text-align:left;padding:11px 14px;${k < d.cheques.length - 1 ? 'border-bottom:1px solid #EEF2F8' : ''}">
-        ${av(c.ini, c.color)}<div style="flex:1"><b style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.payee)}</b><span class="muted">${c.status === 'awaiting' && c.approvals.length ? 'Approved by ' + esc(c.approvals.map(a => a.name).join(', ')) : (c.kind === 'qr' ? 'Shop payment' : esc(c.ref.slice(-6))) + ' · ' + (c.kind === 'qr' ? ftime(c.createdAt) : esc(fdate(c.payDate)))}</span></div>
-        <div style="text-align:right"><b style="font-size:13.5px">${vuv(c.amount)}</b><div style="margin-top:4px">${statusPill(c)}</div></div></button>`).join('') : '<p class="muted" style="padding:16px;text-align:center">No E-Cheques yet</p>'}
-    </div>
+    <div class="notice b" style="margin-top:14px">${ic('sign', 18)}<span>You write and sign the E-Cheque. Then the directors approve it on their phones. You can watch each director's answer here.</span></div>
+    <div class="row" style="margin-top:12px;padding:12px 14px;border-radius:16px;background:#E9FBF8;border:1px solid #BDEFE6;color:#0E7C70">${ic('trend')}<div><b style="font-size:13.5px">PayAfter limit · proposed</b><div style="font-size:12.5px;color:#3F8F85">${vuv(co.paLimit - co.paUsed)} available of ${vuv(co.paLimit)}</div></div></div>
+    <div class="row" style="justify-content:space-between;margin:20px 0 10px"><b style="font-size:16px">Waiting for directors${waiting.length ? ` · ${waiting.length}` : ''}</b><span class="muted">Updates live</span></div>
+    ${listCard(waiting, 'Nothing waiting. Tap "Write E-Cheque" to start.')}
+    <div class="row" style="justify-content:space-between;margin:20px 0 10px"><b style="font-size:16px">Approved &amp; past</b></div>
+    ${listCard(done, 'No E-Cheques yet')}
+    <p class="muted" style="text-align:center;margin-top:16px">Test version · sample money only</p>
+  </div></div>`;
+}
+
+function directorHome() {
+  const d = S.data, co = d.company;
+  const todo = d.cheques.filter(c => c.canApprove);
+  const others = d.cheques.filter(c => c.status === 'awaiting' && !c.canApprove);
+  const past = d.cheques.filter(c => c.status !== 'awaiting');
+  const dirDots = c => (c.directors || []).map(x => `<span title="${esc(x.name)}" style="width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:9.5px;font-weight:800;color:#fff;margin-left:-5px;border:2px solid #fff;background:${x.status === 'approved' ? '#10B981' : '#C3CCDC'}">${esc(initials(x.name))}</span>`).join('');
+  return `<div class="scroll-y">${header('#1B1145', 'Director', '#A78BFA')}
+  <div class="pad">
+    <div class="row" style="justify-content:space-between;margin:20px 0 10px"><b style="font-size:17px">Waiting for your approval${todo.length ? ` · ${todo.length}` : ''}</b><span class="muted">Updates live</span></div>
+    ${todo.length ? todo.map(c => `<div class="card" style="margin-bottom:12px;border:1.5px solid #EDE6FF">
+      <div class="row">${av(c.ini, c.color, 44)}<div style="flex:1;min-width:0"><b style="font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.payee)}</b><div class="muted">${esc(c.purpose || '')}</div></div></div>
+      <div style="font-size:26px;font-weight:800;letter-spacing:-.02em;margin:10px 0 2px">${vuv(c.amount)}</div>
+      <div class="muted">${c.kind === 'qr' ? 'Shop payment' : 'Pays ' + esc(fdate(c.payDate))} · from ${esc(c.createdBy)}${c.customerSigned ? ' <span class="pill green" style="margin-left:4px">✓ Customer signed</span>' : ''}</div>
+      <div class="row" style="justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid #EEF2F8">
+        <div class="row" style="gap:8px"><span style="display:flex;padding-left:6px">${dirDots(c)}</span><span class="muted">${c.approvals.length} of ${c.needed} approved</span></div>
+        <button class="link" data-a="open" data-v="${c.id}">Details</button></div>
+      <button class="btn" data-a="apprOne" data-v="${c.id}" style="margin-top:12px;background:#6D28D9">${ic('shield', 20)} Check &amp; approve</button>
+    </div>`).join('') : `<div class="card" style="text-align:center;padding:22px 16px"><div style="width:52px;height:52px;border-radius:50%;background:#DDF7EC;color:#047857;display:grid;place-items:center;margin:0 auto 8px">${ic('check', 26)}</div><b>All done</b><div class="muted">Nothing is waiting for your approval.</div></div>`}
+    ${others.length ? `<div class="row" style="justify-content:space-between;margin:20px 0 10px"><b style="font-size:16px">Waiting for other directors</b></div>${listCard(others, '')}` : ''}
+    <div class="row" style="justify-content:space-between;margin:20px 0 10px"><b style="font-size:16px">Approved &amp; past</b></div>
+    ${listCard(past, 'Nothing yet')}
     <p class="muted" style="text-align:center;margin-top:16px">Test version · sample money only</p>
   </div></div>`;
 }
@@ -249,11 +297,11 @@ function home() {
 function create() {
   const f = S.form, amt = parseInt(f.amount || '0', 10), co = S.data.company, enough = amt > 0 && amt <= co.available;
   const p = S.data.payees.find(x => x.id === f.payee), dOpt = [['Today', 0], ['In 7 days', 7], ['In 30 days', 30]];
-  const ready = p && enough && f.purpose.trim();
+  const ready = p && enough && f.purpose.trim() && f.signed;
   const twoNeeded = amt >= S.data.settings.twoDirectorLimit;
   const payOn = new Date(); payOn.setDate(payOn.getDate() + dOpt[f.d][1]);
-  return `<div class="top"><button class="ib" data-a="home" aria-label="Back">${ic('back', 24)}</button><h2>New E-Cheque</h2><span class="tag">1 / 3</span></div>
-  <div class="scroll-y"><div class="pad">
+  return `<div class="top"><button class="ib" data-a="home" aria-label="Back">${ic('back', 24)}</button><h2>Write E-Cheque</h2><span class="tag">1 / 2</span></div>
+  <div class="scroll-y" id="crScroll"><div class="pad">
     <div class="lbl" style="margin-top:4px">Pay to</div>
     <button data-a="pick" class="card row" style="width:100%;border:0;text-align:left">${p ? `${av(p.ini, p.color, 36)}<div style="flex:1"><b style="font-size:14.5px">${esc(p.name)}</b><div class="muted">${esc(p.account)} · verified payee</div></div>` : '<span style="flex:1;color:#9AA5B8">Choose who to pay</span>'}${ic('chev', 20, 'color:#8A96AD')}</button>
     ${f.picking ? `<div class="card" style="margin-top:8px;padding:4px">${S.data.payees.map(x => `<button data-a="payee" data-v="${esc(x.id)}" class="row" style="width:100%;border:0;background:none;text-align:left;padding:9px;border-radius:12px">${av(x.ini, x.color, 32)}<div style="flex:1"><b style="font-size:14px">${esc(x.name)}</b><div class="muted">${esc(x.account)}</div></div></button>`).join('')}</div>` : ''}
@@ -267,8 +315,15 @@ function create() {
     <div class="lbl">Payment date</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${dOpt.map(([t], k) => `<button data-a="date" data-v="${k}" style="padding:11px 4px;border-radius:13px;font-weight:700;font-size:13.5px;border:1.5px solid ${f.d === k ? '#1E4FD8' : '#E3E9F2'};background:${f.d === k ? '#F3F7FF' : '#fff'};color:${f.d === k ? '#1E4FD8' : '#5B6880'}">${t}</button>`).join('')}</div>
     <div class="row muted" style="gap:6px;margin-top:8px;font-size:13px">${ic('cal', 16)} Pays out on ${payOn.getDate()} ${MON[payOn.getMonth()]} ${payOn.getFullYear()}${f.d ? ' (post-dated)' : ''}</div>
-    <div class="notice b" style="margin-top:16px">${ic('lock', 18)}<span>When approved, the money is set aside straight away, so the E-Cheque cannot bounce.</span></div>
-    <button class="btn" data-a="submitCheque" style="margin-top:16px" ${ready && !S.busy ? '' : 'disabled'}>${S.busy ? '<span class="spin"></span>' : `${S.data.user.canApprove ? 'Continue to approval' : 'Send for approval'} ${ic('arrow', 20)}`}</button>
+    <div class="lbl">Your signature</div>
+    <div class="card" style="padding:12px">
+      <div style="position:relative;height:140px;border-radius:14px;border:1.5px dashed #BFD0EE;background:#F7F9FE;overflow:hidden">
+        <div style="position:absolute;left:20px;right:20px;bottom:30px;height:1px;background:#C9D6F0"></div>
+        <div id="sigHint" style="position:absolute;inset:0;display:${strokes.length ? 'none' : 'grid'};place-items:center;color:#8A96AD;font-weight:600;font-size:14px;pointer-events:none">Sign here with your finger</div>
+        <canvas id="sig" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none"></canvas></div>
+      <div class="row" style="justify-content:space-between;margin-top:8px"><span class="muted">Signed by ${esc(S.data.user.name)}</span><button class="ghost" data-a="clear" id="sigClear" ${strokes.length ? '' : 'disabled'}>Clear</button></div></div>
+    <div class="notice b" style="margin-top:16px">${ic('lock', 18)}<span>Next, the directors approve it. When approved, the money is set aside straight away, so the E-Cheque cannot bounce.</span></div>
+    <button class="btn" data-a="submitCheque" style="margin-top:16px" ${ready && !S.busy ? '' : 'disabled'}>${S.busy ? '<span class="spin"></span>' : `${ic('sign', 20)} Sign &amp; send to directors`}</button>
   </div></div>`;
 }
 
@@ -295,13 +350,13 @@ function faceStepBody() {
 
 function approve() {
   const c = S.cheque, k = S.chk, all = k.face && k.sms && k.signed, isQr = c.kind === 'qr', u = S.data.user;
-  return `<div class="top"><button class="ib" data-a="back" aria-label="Back">${ic('back', 24)}</button><h2>3-Step Check</h2><span class="tag">2 / 3</span></div>
+  return `<div class="top"><button class="ib" data-a="back" aria-label="Back">${ic('back', 24)}</button><h2>3-Step Check</h2><span class="tag">Director</span></div>
   <div class="scroll-y" id="apScroll"><div class="pad">
     <div class="card"><div class="muted" style="font-size:13px">${isQr ? 'Pay shop' : 'E-Cheque to'} ${esc(c.payee)}</div>
       <div style="font-size:28px;font-weight:800;letter-spacing:-.02em">${vuv(c.amount)}</div>
       <div class="muted">${isQr ? esc(c.purpose || '') : `Pays on ${esc(fdate(c.payDate))} · ${esc(c.purpose || '')}`}${c.source === 'payafter' ? ' · PayAfter' : ''}</div>
-      <div class="muted" style="margin-top:6px">Requested by ${esc(c.createdBy)}</div>
-      <div style="font-size:12.5px;color:#1E4FD8;font-weight:600;margin-top:8px">Approving as ${esc(u.name)}, ${esc(u.title)}</div></div>
+      <div class="muted" style="margin-top:6px">Written by ${esc(c.createdBy)}${c.customerSigned ? ' · <b style="color:#047857">✓ signed by customer</b>' : ''}</div>
+      <div style="font-size:12.5px;color:#1E4FD8;font-weight:600;margin-top:8px">Approving as director ${esc(u.name)}, ${esc(u.title)}</div></div>
     ${directorsCard(c)}
 
     <div class="card" style="margin-top:12px">${step(1, 'Face scan', 'Your phone\u2019s Face ID or fingerprint', k.face)}${faceStepBody()}</div>
@@ -340,7 +395,7 @@ function resultScr() {
   const look = {
     done: ['check', '#10B981', isQr ? 'Payment complete' : 'E-Cheque issued', isQr ? 'The shop can hand over the goods now' : 'Money set aside. It cannot bounce.'],
     partial: ['clock', '#F59E0B', 'Your approval is saved', `Waiting for ${c.needed - c.approvals.length} more director: ${(c.directors || []).filter(d => d.status === 'waiting').map(d => d.name).join(' or ')}. They see it on their phone now.`],
-    sent: ['send', '#1E4FD8', 'Sent for approval', 'A director gets the request on their phone. This screen updates by itself.'],
+    sent: ['send', '#1E4FD8', 'Signed & sent to directors', `Any ${c.needed} of ${(c.directors || []).length || 3} directors must approve. They see it on their phones now. This screen updates by itself.`],
     failed: ['x', '#DC2626', 'Not sent', c.note || 'Not enough money. No funds, no send.'],
     cancelled: ['x', '#6B7790', 'Cancelled', 'This request was cancelled.']
   }[kind];
@@ -372,7 +427,9 @@ function detailScr() {
       ${c.note ? `<div class="notice a" style="margin-top:10px">${esc(c.note)}</div>` : ''}</div>
     ${directorsCard(c)}
     ${c.canApprove ? `<button class="btn" data-a="approveThis" style="margin-top:12px">${ic('shield', 20)} Approve this payment</button>` : ''}
-    <div class="lbl">Signatures (${sg.length} of ${c.needed})</div>
+    ${S.detail.customer ? `<div class="lbl">Customer signature</div><div class="card" style="margin-bottom:4px"><div class="row" style="justify-content:space-between"><div><b style="font-size:14.5px">${esc(S.detail.customer.name)}</b><div class="muted">${esc(S.detail.customer.title)} · ${ftime(S.detail.customer.at)}</div></div><span class="pill blue">Signed</span></div>
+      <img src="${esc(S.detail.customer.sig)}" alt="Signature of ${esc(S.detail.customer.name)}" style="display:block;width:100%;height:96px;object-fit:contain;margin-top:10px;background:#F7F9FE;border-radius:12px"></div>` : ''}
+    <div class="lbl">Director signatures (${sg.length} of ${c.needed})</div>
     ${sg.length ? sg.map(s => `<div class="card" style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><div><b style="font-size:14.5px">${esc(s.name)}</b><div class="muted">${esc(s.title)} · ${ftime(s.created_at)}</div></div><span class="pill green">Approved</span></div>
       <img src="${esc(s.signature_png)}" alt="Signature of ${esc(s.name)}" style="display:block;width:100%;height:96px;object-fit:contain;margin-top:10px;background:#F7F9FE;border-radius:12px">
       <div class="muted" style="margin-top:8px">Face: ${esc(s.face_method)} · SMS code ✓ · Signature ✓</div></div>`).join('') : '<div class="card muted">No approvals yet</div>'}
@@ -424,7 +481,7 @@ function render() {
   if (!S.token || !S.data) { if (S.screen !== 'login') S.screen = 'login'; }
   const views = { login, home, create, approve: () => S.cheque && S.chk ? approve() : home(), result: () => S.result ? resultScr() : home(), sent: () => S.result ? resultScr() : home(), detail: detailScr, qr: qrScr };
   app.innerHTML = (views[S.screen] || home)();
-  if (S.screen === 'approve' && S.chk) setupSig();
+  if ((S.screen === 'approve' && S.chk) || S.screen === 'create') setupSig();
 }
 
 // ================== WebAuthn (Face ID / fingerprint) ==================
@@ -476,7 +533,15 @@ function setupSig() {
   const pt = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   cv.onpointerdown = e => { cur = [pt(e)]; strokes.push(cur); cv.setPointerCapture(e.pointerId); draw(g, r.width, r.height); };
   cv.onpointermove = e => { if (!cur) return; cur.push(pt(e)); draw(g, r.width, r.height); };
-  cv.onpointerup = cv.onpointercancel = () => { if (!cur) return; cur = null; S.chk.signed = true; keepScroll(render); };
+  cv.onpointerup = cv.onpointercancel = () => {
+    if (!cur) return; cur = null;
+    if (S.screen === 'create') { S.form.signed = true; const h = $('sigHint'); if (h) h.style.display = 'none'; const cl = $('sigClear'); if (cl) cl.disabled = false; updateCreateBtn(); }
+    else { S.chk.signed = true; keepScroll(render); }
+  };
+}
+function updateCreateBtn() {
+  const f = S.form, btn = app.querySelector('[data-a="submitCheque"]'), amt = parseInt(f.amount || '0', 10);
+  if (btn) btn.disabled = S.busy || !(f.payee && amt > 0 && amt <= S.data.company.available && f.purpose.trim() && f.signed);
 }
 function keepScroll(fn) { const t = $('apScroll')?.scrollTop; fn(); const sc = $('apScroll'); if (sc && t != null) sc.scrollTop = t; }
 
@@ -545,9 +610,9 @@ app.addEventListener('submit', async e => {
   if (e.target.id !== 'loginForm') return;
   e.preventDefault(); if (S.busy) return;
   const username = $('lu').value.trim(), password = $('lp').value;
-  S.busy = true; render(); $('lu').value = username;
+  S.busy = true; render(); $('lu').value = username; $('lp').value = password;
   try {
-    const r = await api('login', { username, password });
+    const r = await api('login', { username, password, as: S.loginAs });
     S.token = r.token; store.set('nbv_token', r.token);
     S.data = await api('state'); S.screen = 'home';
   } catch (err) { toast(err.message, true); }
@@ -560,7 +625,9 @@ app.addEventListener('click', async e => {
   try {
     if (a === 'home') { S.qr = null; S.cheque = null; S.detail = null; go('home'); refresh(true); }
     else if (a === 'logout') { try { await api('logout', {}); } catch (x) {} logoutLocal(); }
-    else if (a === 'new') { S.form = { payee: null, picking: false, amount: '', purpose: '', d: 0 }; go('create'); }
+    else if (a === 'new') { S.form = { payee: null, picking: false, amount: '', purpose: '', d: 0, signed: false }; strokes = []; go('create'); }
+    else if (a === 'as') { S.loginAs = v === 'director' ? 'director' : 'customer'; store.set('nbv_as', S.loginAs); const un = $('lu')?.value || ''; render(); if ($('lu')) $('lu').value = un; }
+    else if (a === 'apprOne') { const c = S.data.cheques.find(x => x.id === +v); if (c) startApproval(c, 'home'); }
     else if (a === 'qr') { S.qr = null; S.src = 'account'; go('qr'); }
     else if (a === 'codes') { window.open('qr.html', '_blank'); }
     else if (a === 'appr') {
@@ -577,8 +644,8 @@ app.addEventListener('click', async e => {
     else if (a === 'submitCheque') {
       S.busy = true; render();
       try {
-        const r = await api('create', { kind: 'cheque', payeeId: f.payee, amount: parseInt(f.amount, 10), purpose: f.purpose.trim(), days: [0, 7, 30][f.d] });
-        await refresh(true); afterCreate(r.cheque);
+        const r = await api('create', { kind: 'cheque', payeeId: f.payee, amount: parseInt(f.amount, 10), purpose: f.purpose.trim(), days: [0, 7, 30][f.d], signature: setupSig.exportPng() });
+        strokes = []; await refresh(true); afterCreate(r.cheque);
       } finally { S.busy = false; if (S.screen === 'create') render(); }
     }
     else if (a === 'back') {
@@ -605,7 +672,10 @@ app.addEventListener('click', async e => {
       try { const r = await api('otp', { id: S.cheque.id }); keepScroll(() => { Object.assign(S.chk, { code: r.testCode || '', entered: '', sms: false }); render(); }); setTimeout(() => $('code')?.focus({ preventScroll: true }), 50); }
       finally { S.chk.sending = false; }
     }
-    else if (a === 'clear') { keepScroll(() => { strokes = []; S.chk.signed = false; render(); }); }
+    else if (a === 'clear') {
+      if (S.screen === 'create') { const t = $('crScroll')?.scrollTop; strokes = []; S.form.signed = false; render(); if ($('crScroll')) $('crScroll').scrollTop = t; }
+      else keepScroll(() => { strokes = []; S.chk.signed = false; render(); });
+    }
     else if (a === 'approve') {
       const k = S.chk;
       // A Face ID check is only valid for a short time, so do it again if it may have expired.
@@ -659,8 +729,7 @@ app.addEventListener('input', e => {
     const n = $('amt'); n.focus(); const p = Math.max(0, n.value.length - pos); n.setSelectionRange(p, p);
   } else if (t.id === 'purpose') {
     f.purpose = t.value;
-    const btn = app.querySelector('[data-a="submitCheque"]'), amt = parseInt(f.amount || '0', 10);
-    if (btn) btn.disabled = !(f.payee && amt > 0 && amt <= S.data.company.available && f.purpose.trim());
+    updateCreateBtn();
   } else if (t.id === 'code') {
     const d = t.value.replace(/\D/g, '').slice(0, 6); S.chk.entered = d; t.value = d;
     if (d.length === 6 && !S.chk.sms) keepScroll(() => { S.chk.sms = true; render(); });

@@ -3,13 +3,22 @@
 require_once __DIR__ . '/lib.php';
 
 $a = $_GET['a'] ?? '';
+
+// Customer signature columns (added after the first release; safe to run every time)
+$cols = array_column(all('PRAGMA table_info(cheques)'), 'name');
+if (!in_array('drawer_sig', $cols, true)) {
+  db()->exec('ALTER TABLE cheques ADD COLUMN drawer_sig TEXT');
+  db()->exec('ALTER TABLE cheques ADD COLUMN drawer_at INTEGER');
+}
+function is_director($u) { return $u['role'] === 'director'; }
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method !== 'GET' && $method !== 'POST') fail('Method not allowed', 405);
 
 // ---------- helpers ----------
 function public_user($u) {
   return ['id' => (int)$u['id'], 'username' => $u['username'], 'name' => $u['name'], 'role' => $u['role'],
-          'title' => $u['title'], 'phone' => $u['phone_masked'], 'canApprove' => $u['role'] === 'director'];
+          'title' => $u['title'], 'phone' => $u['phone_masked'], 'canApprove' => $u['role'] === 'director',
+          'side' => $u['role'] === 'director' ? 'director' : 'customer'];
 }
 
 function cheque_out($c, $me) {
@@ -36,7 +45,7 @@ function cheque_out($c, $me) {
     'ini' => $c['ini'], 'color' => $c['color'], 'amount' => (int)$c['amount'], 'purpose' => $c['purpose'],
     'payDate' => $c['pay_date'], 'source' => $c['source'], 'status' => $c['status'], 'needed' => (int)$c['needed'],
     'createdBy' => $creator ? $creator['name'] : '', 'createdAt' => (int)$c['created_at'], 'doneAt' => $c['done_at'] ? (int)$c['done_at'] : null,
-    'note' => $c['note'],
+    'note' => $c['note'], 'customerSigned' => !empty($c['drawer_sig']), 'signedAt' => $c['drawer_at'] ? (int)$c['drawer_at'] : null,
     'approvals' => array_map(function ($x) { return ['name' => $x['name'], 'face' => $x['face_method'], 'at' => (int)$x['created_at']]; }, $apps),
     'directors' => $directors,
     'canApprove' => $c['status'] === 'awaiting' && $me['role'] === 'director' && !$mine,
@@ -48,6 +57,14 @@ function load_cheque($me, $id) {
   $c = one('SELECT * FROM cheques WHERE id = ? AND company_id = ?', [(int)$id, $me['company_id']]);
   if (!$c) fail('E-Cheque not found', 404);
   return $c;
+}
+
+function signature_arg() {
+  $sig = (string)arg('signature', '');
+  if (strpos($sig, 'data:image/png;base64,') !== 0 || strlen($sig) > 450000) fail('Please sign again');
+  $png = base64_decode(substr($sig, 22), true);
+  if ($png === false || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") fail('Please sign again');
+  return $sig;
 }
 
 function clean_text($s, $max) {
@@ -70,6 +87,9 @@ if ($a === 'login' && $method === 'POST') {
     usleep(400000);
     fail('Wrong username or password', 401);
   }
+  $as = (string)arg('as', '');
+  if ($as === 'director' && !is_director($u)) fail('This is a customer login. Tap "Customer" at the top and log in there.', 403);
+  if ($as === 'customer' && is_director($u)) fail('This is a director login. Tap "Director" at the top and log in there.', 403);
   q('UPDATE users SET failed_logins = 0, locked_until = 0 WHERE id = ?', [$u['id']]);
   q('DELETE FROM sessions WHERE expires_at < ?', [now()]);
   $token = b64u_enc(random_bytes(32));
@@ -107,11 +127,15 @@ if ($a === 'detail') {
   $c = load_cheque($me, $_GET['id'] ?? 0);
   $sigs = all('SELECT u.name, u.title, a.face_method, a.sms_ok, a.signature_png, a.created_at FROM approvals a JOIN users u ON u.id = a.user_id WHERE a.cheque_id = ? ORDER BY a.created_at', [$c['id']]);
   $log = all('SELECT au.action, au.detail, au.created_at, u.name FROM audit au LEFT JOIN users u ON u.id = au.user_id WHERE au.cheque_id = ? ORDER BY au.id', [$c['id']]);
-  respond(['cheque' => cheque_out($c, $me), 'signatures' => $sigs, 'log' => $log]);
+  $cr = one('SELECT name, title FROM users WHERE id = ?', [$c['created_by']]);
+  $drawer = $c['drawer_sig'] ? ['name' => $cr ? $cr['name'] : '', 'title' => $cr ? $cr['title'] : '', 'sig' => $c['drawer_sig'], 'at' => (int)$c['drawer_at']] : null;
+  respond(['cheque' => cheque_out($c, $me), 'signatures' => $sigs, 'log' => $log, 'customer' => $drawer]);
 }
 
 if ($a === 'create' && $method === 'POST') {
+  if (is_director($me)) fail('Directors approve payments. Please log in as a customer to write an E-Cheque.', 403);
   $kind = arg('kind') === 'qr' ? 'qr' : 'cheque';
+  $drawerSig = $kind === 'cheque' ? signature_arg() : null;
   $amount = (int)arg('amount', 0);
   if ($amount < 1 || $amount > 9999999999) fail('Please enter an amount');
   $co = one('SELECT * FROM companies WHERE id = ?', [$me['company_id']]);
@@ -151,8 +175,8 @@ if ($a === 'create' && $method === 'POST') {
     [$me['company_id'], 'TMP-' . b64u_enc(random_bytes(6)), $kind, $payee, $account, $ini, $color, $amount, $purpose, $payDate, $source, 'awaiting', $needed, $me['id'], now()]);
   $id = (int)db()->lastInsertId();
   $ref = sprintf('%s-%s-%06d', $kind === 'qr' ? 'PAY' : 'ECQ', date('Y'), 415 + $id);
-  q('UPDATE cheques SET ref = ? WHERE id = ?', [$ref, $id]);
-  audit($me['company_id'], $me['id'], $id, 'created', ($kind === 'qr' ? 'Shop payment ' : 'E-Cheque ') . 'VUV ' . number_format($amount) . ' to ' . $payee . ($source === 'payafter' ? ' (PayAfter)' : ''));
+  q('UPDATE cheques SET ref = ?, drawer_sig = ?, drawer_at = ? WHERE id = ?', [$ref, $drawerSig, $drawerSig ? now() : null, $id]);
+  audit($me['company_id'], $me['id'], $id, 'created', ($kind === 'qr' ? 'Shop payment ' : 'E-Cheque ') . 'VUV ' . number_format($amount) . ' to ' . $payee . ($source === 'payafter' ? ' (PayAfter)' : '') . ($drawerSig ? ' · signed by customer' : ''));
   respond(['cheque' => cheque_out(load_cheque($me, $id), $me)]);
 }
 
@@ -250,10 +274,7 @@ if ($a === 'approve' && $method === 'POST') {
   }
 
   // 3. Signature (PNG image)
-  $sig = (string)arg('signature', '');
-  if (strpos($sig, 'data:image/png;base64,') !== 0 || strlen($sig) > 450000) fail('Please sign again');
-  $png = base64_decode(substr($sig, 22), true);
-  if ($png === false || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") fail('Please sign again');
+  $sig = signature_arg();
 
   db()->exec('BEGIN IMMEDIATE');
   try {

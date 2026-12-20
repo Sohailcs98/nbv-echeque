@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS cheques (
   kind TEXT NOT NULL, payee TEXT NOT NULL, payee_account TEXT, ini TEXT, color TEXT,
   amount INTEGER NOT NULL, purpose TEXT, pay_date TEXT NOT NULL, source TEXT NOT NULL,
   status TEXT NOT NULL, needed INTEGER NOT NULL, created_by INTEGER REFERENCES users(id),
-  created_at INTEGER NOT NULL, done_at INTEGER, note TEXT);
+  created_at INTEGER NOT NULL, done_at INTEGER, note TEXT, drawer_sig TEXT, drawer_at INTEGER);
 CREATE TABLE IF NOT EXISTS approvals (
   id INTEGER PRIMARY KEY, cheque_id INTEGER NOT NULL REFERENCES cheques(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id), face_method TEXT NOT NULL, sms_ok INTEGER NOT NULL,
@@ -81,6 +81,7 @@ function default_users() {
     ['kalo',   'J. Kalo',   'director', 'Managing Director', '+678 ••• ••47'],
     ['dubois', 'M. Dubois', 'director', 'Director',          '+678 ••• ••12'],
     ['tari',   'S. Tari',   'director', 'Finance Director',  '+678 ••• ••63'],
+    ['customer','R. Toka',  'customer', 'Account holder',    '+678 ••• ••27'],
     ['tom',    'Tom N.',    'staff',    'Driver',            '+678 ••• ••88'],
   ];
 }
