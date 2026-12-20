@@ -91,6 +91,26 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #2F7B
 svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:rgba(255,255,255,.1)}.seg button{border:0;border-radius:12px;padding:11px 6px;font-weight:700;font-size:14.5px;background:none;color:#C5D2EE;display:flex;align-items:center;justify-content:center;gap:7px}.seg button.on{background:#fff;color:#0A1A3F}
 .rolechip{display:inline-block;font-size:11px;font-weight:800;padding:3px 8px;border-radius:20px;letter-spacing:.03em;text-transform:uppercase}
+.lg{background:#0A0B10;color:#F4F6FB;position:relative;overflow-x:hidden}
+.lg-glow1{position:absolute;left:-150px;top:-60px;width:520px;height:520px;background:radial-gradient(closest-side,rgba(61,123,255,.42),rgba(61,123,255,0));pointer-events:none}
+.lg-glow2{position:absolute;right:-170px;top:250px;width:440px;height:440px;background:radial-gradient(closest-side,rgba(var(--accr),.30),rgba(var(--accr),0));pointer-events:none;transition:background .4s}
+.lg-test{padding:6px 12px;border-radius:14px;background:rgba(251,191,36,.16);color:#FCD34D;font-size:12px;font-weight:700}
+.lg-h{font-size:40px;line-height:1.02;letter-spacing:-.035em;margin:44px 0 8px;font-weight:800}
+.lg-sub{margin:0;color:#9AA1B4;font-size:15px}
+.lg-roles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0 22px}
+.lg-role{position:relative;text-align:left;border:2px solid;border-radius:22px;padding:16px;color:#F4F6FB;display:flex;flex-direction:column;gap:2px;transition:border-color .2s,background .2s}
+.lg-role b{font-size:16px;margin-top:12px}.lg-role small{font-size:12.5px;color:#9AA1B4;line-height:1.35}
+.lg-ri{width:42px;height:42px;border-radius:14px;display:grid;place-items:center}
+.lg-rc{position:absolute;top:14px;right:14px;width:20px;height:20px;border-radius:50%;border:2px solid;box-sizing:border-box;display:grid;place-items:center}
+.lg-in{display:flex;align-items:center;gap:10px;height:56px;padding:0 6px 0 16px;margin-top:12px;border-radius:18px;background:#15171F;border:1.5px solid #23262F;color:#6F7689;transition:border-color .2s}
+.lg-in:focus-within{border-color:var(--acc);color:var(--acc)}
+.lg-in input{flex:1;min-width:0;border:0;outline:0;background:none;color:#F4F6FB;font-size:16px;height:100%}
+.lg-in input::placeholder{color:#6F7689}
+.lg-eye{width:44px;height:44px;border:0;border-radius:14px;background:none;color:#9AA1B4;display:grid;place-items:center}
+.lg-btn{width:100%;height:58px;margin-top:20px;border:0;border-radius:29px;background:var(--acc);color:#0A0B10;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 16px 34px -14px rgba(var(--accr),.8);transition:background .3s}
+.lg-foot{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:18px;font-size:13px;color:#C9CEDB;text-align:center}
+.lg-foot svg{color:var(--acc)}
+.lg-note{font-size:12px;color:#6F7689;text-align:center;margin-top:26px}
 .spin{width:20px;height:20px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 video{width:100%;height:100%;object-fit:cover}
@@ -126,6 +146,7 @@ const P = {
   send:'<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', sign:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   print:'<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', crown:'<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   cam:'<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>'
 };
 const ic = (n, s = 22, st = '') => `<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px;${st}" aria-hidden="true">${P[n]}</svg>`;
@@ -203,25 +224,35 @@ function go(screen) { if (S.screen === 'qr') stopCam(); S.screen = screen; rende
 // ================== screens ==================
 function login() {
   const dir = S.loginAs === 'director';
-  const accent = dir ? '#A78BFA' : '#2DD4BF', bg = dir ? '#1B1145' : '#0A1A3F';
-  return `<div class="scroll-y" style="background:${bg};color:#fff;transition:background .3s"><div class="pad" style="padding-top:calc(var(--top) + 30px)">
-    <div class="row" style="justify-content:space-between"><div class="logo" style="width:56px;height:56px;font-size:16px;border-radius:16px;background:${accent};color:${bg}">NBV</div><span class="testbadge">Test version · sample money</span></div>
-    <h2 style="font-size:30px;line-height:1.1;margin:22px 0 4px;letter-spacing:-.02em">E-Cheque Book</h2>
-    <p style="margin:0 0 20px;color:#B9C6E4;font-size:14.5px">Who is logging in?</p>
-    <div class="seg" role="tablist">
-      <button type="button" role="tab" aria-selected="${!dir}" data-a="as" data-v="customer" class="${dir ? '' : 'on'}">${ic('user', 18)} Customer</button>
-      <button type="button" role="tab" aria-selected="${dir}" data-a="as" data-v="director" class="${dir ? 'on' : ''}" style="${dir ? 'color:#1B1145' : ''}">${ic('crown', 18)} Director</button></div>
-    <div style="margin-top:14px;padding:13px 14px;border-radius:16px;background:rgba(255,255,255,.07);font-size:13.5px;line-height:1.45;color:#D7E0F3">
-      ${dir ? '<b style="color:#fff">Directors</b> check and approve E-Cheques with Face ID, an SMS code and their signature.' : '<b style="color:#fff">Customers</b> write and sign E-Cheques. The company directors then approve them.'}</div>
-    <form id="loginForm" style="margin-top:8px">
-      <label class="lbl" for="lu" style="color:#9FB2D8;display:block">${dir ? 'Director username' : 'Customer username'}</label>
-      <div class="card"><input class="field" id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
-      <label class="lbl" for="lp" style="color:#9FB2D8;display:block">Password</label>
-      <div class="card"><input class="field" id="lp" type="password" autocomplete="current-password" required></div>
-      <button class="btn" type="submit" style="margin-top:22px;background:${accent};color:${bg}">${S.busy ? `<span class="spin" style="border-top-color:${bg}"></span>` : `Log in as ${dir ? 'director' : 'customer'}`}</button>
-    </form>
-    <p style="font-size:13px;color:#9FB2D8;margin-top:22px">Test logins are given by Multi Code Tech Solutions. This is not a real bank app and no real money moves.</p>
-  </div></div>`;
+  const A = dir ? '#A78BFA' : '#2DD4BF', A2 = dir ? '139,92,246' : '45,212,191';
+  const roleCard = (v, icon, t, sub, col, rgb) => {
+    const on = S.loginAs === v;
+    return `<button type="button" role="radio" aria-checked="${on}" data-a="as" data-v="${v}" class="lg-role" style="border-color:${on ? col : 'rgba(255,255,255,.07)'};background:${on ? `rgba(${rgb},.10)` : '#14161E'}">
+      <span class="lg-ri" style="background:rgba(${rgb},.16);color:${col}">${ic(icon, 20)}</span>
+      <span class="lg-rc" style="background:${on ? col : 'transparent'};border-color:${on ? col : '#3A3F50'}">${on ? ic('check', 12, 'stroke:#0A0B10;stroke-width:3.4') : ''}</span>
+      <b>${t}</b><small>${sub}</small></button>`;
+  };
+  return `<div class="scroll-y lg" style="--acc:${A};--accr:${A2}">
+    <div class="lg-glow1"></div><div class="lg-glow2"></div>
+    <div class="pad" style="position:relative;padding-top:calc(var(--top) + 14px)">
+      <div class="row" style="justify-content:space-between">
+        <div class="row" style="gap:10px"><span class="logo" style="width:38px;height:38px;border-radius:12px;background:var(--acc);color:#0A0B10;font-size:12px">NBV</span><b style="font-size:16px;font-weight:600">E-Cheque</b></div>
+        <span class="lg-test">Test version</span></div>
+      <h1 class="lg-h">Welcome<br>back</h1>
+      <p class="lg-sub">Choose who is logging in.</p>
+      <div class="lg-roles" role="radiogroup" aria-label="Log in as">
+        ${roleCard('customer', 'user', 'Customer', 'Write &amp; sign cheques', '#2DD4BF', '45,212,191')}
+        ${roleCard('director', 'crown', 'Director', 'Check &amp; approve', '#A78BFA', '167,139,250')}
+      </div>
+      <form id="loginForm" autocomplete="on">
+        <label class="lg-in">${ic('user', 19)}<input id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="${dir ? 'Director username' : 'Customer username'}" aria-label="Username"></label>
+        <label class="lg-in">${ic('lock', 19)}<input id="lp" type="${S.showPw ? 'text' : 'password'}" autocomplete="current-password" required placeholder="Password" aria-label="Password">
+          <button type="button" class="lg-eye" data-a="pw" aria-label="${S.showPw ? 'Hide' : 'Show'} password">${ic(S.showPw ? 'eyeoff' : 'eye', 19)}</button></label>
+        <button class="lg-btn" type="submit">${S.busy ? '<span class="spin" style="border-color:rgba(10,11,16,.25);border-top-color:#0A0B10"></span>' : `Log in as ${dir ? 'director' : 'customer'} ${ic('arrow', 19)}`}</button>
+      </form>
+      <div class="lg-foot">${ic('shield', 15)} ${dir ? 'Approve with Face ID, SMS code &amp; signature' : 'Every E-Cheque is checked by the company directors'}</div>
+      <p class="lg-note">Test logins from Multi Code Tech Solutions · sample money only, no real money moves.</p>
+    </div></div>`;
 }
 
 function chequeRow(c, k, n, hl) {
@@ -626,7 +657,10 @@ app.addEventListener('click', async e => {
     if (a === 'home') { S.qr = null; S.cheque = null; S.detail = null; go('home'); refresh(true); }
     else if (a === 'logout') { try { await api('logout', {}); } catch (x) {} logoutLocal(); }
     else if (a === 'new') { S.form = { payee: null, picking: false, amount: '', purpose: '', d: 0, signed: false }; strokes = []; go('create'); }
-    else if (a === 'as') { S.loginAs = v === 'director' ? 'director' : 'customer'; store.set('nbv_as', S.loginAs); const un = $('lu')?.value || ''; render(); if ($('lu')) $('lu').value = un; }
+    else if (a === 'as' || a === 'pw') {
+      if (a === 'as') { S.loginAs = v === 'director' ? 'director' : 'customer'; store.set('nbv_as', S.loginAs); } else S.showPw = !S.showPw;
+      const un = $('lu')?.value || '', pv = $('lp')?.value || ''; render(); if ($('lu')) { $('lu').value = un; $('lp').value = pv; }
+    }
     else if (a === 'apprOne') { const c = S.data.cheques.find(x => x.id === +v); if (c) startApproval(c, 'home'); }
     else if (a === 'qr') { S.qr = null; S.src = 'account'; go('qr'); }
     else if (a === 'codes') { window.open('qr.html', '_blank'); }
